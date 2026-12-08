@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Stop
@@ -49,6 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nopal.tunascreen.core.model.Capability
 import com.nopal.tunascreen.core.model.Machine
+import com.nopal.tunascreen.core.model.MachineType
+import com.nopal.tunascreen.core.model.ThermalPhase
+import com.nopal.tunascreen.core.model.thermalPhaseOf
 import com.nopal.tunascreen.core.model.MaterialsResponse
 import com.nopal.tunascreen.core.model.AccessoriesResponse
 import com.nopal.tunascreen.core.repository.ConnectionState
@@ -62,6 +66,10 @@ import com.nopal.tunascreen.ui.theme.NopalTextSecondary
 import com.nopal.tunascreen.ui.theme.NopalWarning
 import com.nopal.tunascreen.feature.machine.components.ConfirmCancelJobDialog
 import com.nopal.tunascreen.feature.workshop.components.CameraStreamView
+import com.nopal.tunascreen.ui.i18n.LocalStrings
+import com.nopal.tunascreen.ui.i18n.connectionStateLabel
+import com.nopal.tunascreen.ui.i18n.machineTypeName
+import com.nopal.tunascreen.ui.i18n.AppStrings
 
 @Composable
 internal fun WorkshopHomeDashboard(
@@ -120,25 +128,26 @@ internal fun WorkshopHomeDashboard(
 
 @Composable
 private fun WorkshopOverview(machines: List<Machine>, connection: ConnectionState) {
+    val strings = LocalStrings.current
     val printing = machines.count { it.status.state in setOf("printing", "running", "working") }
     val paused = machines.count { it.status.state == "paused" }
     val errors = machines.count { it.status.state == "error" }
     val ready = machines.count { it.online && it.status.state in setOf("idle", "ready", "standby") }
-    DashboardPanel(title = "RESUMEN DEL TALLER", modifier = Modifier.fillMaxWidth()) {
+    DashboardPanel(title = strings.workshop.summaryTitle, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text("${machines.size}", color = NopalGreen, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("máquinas\nregistradas", color = NopalTextPrimary)
-            SummaryValue(printing.toString(), "trabajando", Color(0xFF27BDEB))
-            SummaryValue(ready.toString(), "listas", NopalGreen)
-            SummaryValue(paused.toString(), "en pausa", NopalWarning)
-            SummaryValue(errors.toString(), "error", NopalDanger)
+            Text(strings.workshop.machinesRegistered, color = NopalTextPrimary)
+            SummaryValue(printing.toString(), strings.workshop.working, Color(0xFF27BDEB))
+            SummaryValue(ready.toString(), strings.workshop.ready, NopalGreen)
+            SummaryValue(paused.toString(), strings.workshop.paused, NopalWarning)
+            SummaryValue(errors.toString(), strings.workshop.error, NopalDanger)
             Spacer(Modifier.weight(1f))
             Text(
-                if (connection == ConnectionState.LIVE) "NOPAL CONECTADO" else connection.label().uppercase(),
+                if (connection == ConnectionState.LIVE) strings.workshop.nopalConnected else connectionStateLabel(connection, strings).uppercase(),
                 color = if (connection == ConnectionState.LIVE) NopalGreen else NopalWarning,
                 fontWeight = FontWeight.Bold,
             )
@@ -156,6 +165,7 @@ private fun SummaryValue(value: String, label: String, color: Color) {
 
 @Composable
 private fun HomeMachineCard(machine: Machine, onClick: () -> Unit) {
+    val strings = LocalStrings.current
     val color = homeStatusColor(machine)
     Surface(
         onClick = onClick,
@@ -170,9 +180,9 @@ private fun HomeMachineCard(machine: Machine, onClick: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Power, null, tint = color, modifier = Modifier.size(20.dp))
                     Text("  ${machine.name}", color = NopalTextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(if (machine.online) machine.status.state.uppercase() else "OFFLINE", color = color, style = MaterialTheme.typography.labelSmall)
+                    Text(if (machine.online) machine.status.state.uppercase() else strings.common.offline, color = color, style = MaterialTheme.typography.labelSmall)
                 }
-                Text(machine.type.displayName(), color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                Text(machineTypeName(machine.type, strings), color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 machine.status.job?.let { job ->
                     LinearProgressIndicator(
                         progress = { (job.percent ?: 0).coerceIn(0, 100) / 100f },
@@ -181,7 +191,7 @@ private fun HomeMachineCard(machine: Machine, onClick: () -> Unit) {
                         trackColor = NopalSurfaceElevated,
                     )
                     Text("${job.percent ?: 0}%  ${job.filename.orEmpty()}", color = color, style = MaterialTheme.typography.labelSmall)
-                } ?: Text(machineSummary(machine), color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+                } ?: MachineIdleLine(machine)
             }
         }
     }
@@ -196,9 +206,10 @@ private fun ActiveJobPanel(
     modifier: Modifier,
 ) {
     var confirmCancel by remember { mutableStateOf(false) }
-    DashboardPanel("TRABAJO ACTIVO", modifier) {
+    val strings = LocalStrings.current
+    DashboardPanel(strings.workshop.activeJobTitle, modifier) {
         if (machine?.status?.job == null) {
-            EmptyDashboardMessage("No hay trabajos activos")
+            EmptyDashboardMessage(strings.common.noActiveJobs)
             return@DashboardPanel
         }
         val job = machine.status.job
@@ -210,7 +221,7 @@ private fun ActiveJobPanel(
             )
         }
         Text(machine.name, color = NopalTextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(job.filename ?: "Trabajo", color = NopalTextSecondary)
+        Text(job.filename ?: strings.common.job, color = NopalTextSecondary)
         Text("${job.percent ?: 0}%", color = Color(0xFF27BDEB), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         LinearProgressIndicator(
             progress = { (job.percent ?: 0).coerceIn(0, 100) / 100f },
@@ -219,14 +230,14 @@ private fun ActiveJobPanel(
             trackColor = NopalSurfaceElevated,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Transcurrido ${formatJobTime(job.elapsedS)}", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
-            Text("Restante ${formatJobTime(job.remainingS)}", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("${strings.common.elapsed} ${formatJobTime(job.elapsedS)}", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("${strings.common.remaining} ${formatJobTime(job.remainingS)}", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onPause, enabled = machine.supports("pause")) { Icon(Icons.Default.Pause, null); Text(" Pausar") }
-            OutlinedButton(onClick = { confirmCancel = true }, enabled = machine.supports("cancel")) { Icon(Icons.Default.Stop, null); Text(" Cancelar") }
-            OutlinedButton(onClick = onOpen) { Text("Abrir") }
+            Button(onClick = onPause, enabled = machine.supports("pause")) { Icon(Icons.Default.Pause, null); Text(strings.workshop.pausar) }
+            OutlinedButton(onClick = { confirmCancel = true }, enabled = machine.supports("cancel")) { Icon(Icons.Default.Stop, null); Text(strings.workshop.cancelar) }
+            OutlinedButton(onClick = onOpen) { Text(strings.workshop.open) }
         }
     }
 }
@@ -239,7 +250,8 @@ private fun CameraOverview(
     token: String?,
     modifier: Modifier,
 ) {
-    DashboardPanel("CÁMARA", modifier) {
+    val strings = LocalStrings.current
+    DashboardPanel(strings.workshop.cameraTitle, modifier) {
         CameraStreamView(
             streamUrl = machine?.status?.camera?.streamUrl,
             baseUrl = baseUrl,
@@ -248,31 +260,33 @@ private fun CameraOverview(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (machine?.online == true) NopalGreen else NopalDanger))
-            Text("  ${machine?.status?.camera?.name ?: machine?.name ?: "Sin cámara vinculada"}", color = NopalTextPrimary, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onOpen, enabled = machine != null) { Icon(Icons.Default.CameraAlt, null); Text(" Ver") }
+            Text("  ${machine?.status?.camera?.name ?: machine?.name ?: strings.workshop.noCameraLinked}", color = NopalTextPrimary, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onOpen, enabled = machine != null) { Icon(Icons.Default.CameraAlt, null); Text(strings.workshop.view) }
         }
     }
 }
 
 @Composable
 private fun MaterialOverview(machine: Machine?, response: MaterialsResponse, onOpen: () -> Unit, modifier: Modifier) {
-    DashboardPanel("MATERIAL ACTIVO", modifier) {
+    val strings = LocalStrings.current
+    DashboardPanel(strings.workshop.materialTitle, modifier) {
         Icon(Icons.Default.Inventory2, null, tint = NopalGreen, modifier = Modifier.size(32.dp))
         val spoolId = machine?.let { response.links[it.id] }
         val spool = response.spools.firstOrNull { it.id == spoolId }
-        Text(spool?.let { "${it.material} · ${it.name}" } ?: (response.reason ?: "Sin material vinculado"), color = NopalTextPrimary, fontWeight = FontWeight.Bold)
-        Text(spool?.let { "${it.availableG.toInt()} g disponibles" } ?: "${response.spools.size} bobinas en inventario", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = onOpen, enabled = response.available) { Text("Ver materiales") }
+        Text(spool?.let { "${it.material} · ${it.name}" } ?: (response.reason ?: strings.workshop.noMaterialLinked), color = NopalTextPrimary, fontWeight = FontWeight.Bold)
+        Text(spool?.let { "${it.availableG.toInt()}${strings.workshop.gramsAvailable}" } ?: "${response.spools.size}${strings.workshop.spoolsInInventory}", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onOpen, enabled = response.available) { Text(strings.workshop.viewMaterials) }
     }
 }
 
 @Composable
 private fun AccessoriesOverview(response: AccessoriesResponse, onOpen: () -> Unit, modifier: Modifier) {
-    DashboardPanel("ACCESORIOS", modifier) {
+    val strings = LocalStrings.current
+    DashboardPanel(strings.workshop.accessoriesTitle, modifier) {
         Icon(Icons.Default.Power, null, tint = if (response.available) NopalGreen else NopalWarning, modifier = Modifier.size(30.dp))
-        Text(if (response.available) "${response.accessories.count { it.on == true }} encendidos" else (response.reason ?: "No disponibles"), color = NopalTextPrimary, fontWeight = FontWeight.Bold)
-        Text("${response.accessories.size} dispositivos · ${response.scenes.size} escenas", color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = onOpen, enabled = response.available) { Text("Controlar") }
+        Text(if (response.available) "${response.accessories.count { it.on == true }}${strings.workshop.accessoriesOn}" else (response.reason ?: strings.workshop.accessoriesUnavailable), color = NopalTextPrimary, fontWeight = FontWeight.Bold)
+        Text(strings.workshop.devicesScenes(response.accessories.size, response.scenes.size), color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onOpen, enabled = response.available) { Text(strings.workshop.control) }
     }
 }
 
@@ -304,9 +318,52 @@ private fun formatJobTime(seconds: Long?): String {
     return "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
 }
 
-private fun machineSummary(machine: Machine): String = when (machine.type) {
-    com.nopal.tunascreen.core.model.MachineType.PRINTER ->
-        "${machine.status.hotend?.current?.toInt() ?: "--"}° / ${machine.status.bed?.current?.toInt() ?: "--"}°"
-    com.nopal.tunascreen.core.model.MachineType.LASER -> "Potencia ${machine.status.laserPower?.toInt() ?: "--"}"
-    com.nopal.tunascreen.core.model.MachineType.CNC -> "Husillo ${machine.status.spindleRpm?.toInt() ?: "--"} rpm"
+private fun machineSummary(machine: Machine, strings: AppStrings): String = when (machine.type) {
+    MachineType.PRINTER -> {
+        val hotend = machine.status.hotend
+        val bed = machine.status.bed
+        val hot = hotend?.current?.toInt()
+        val hotTarget = hotend?.target?.takeIf { it > 0 }?.toInt()
+        val hotText = if (hotTarget != null && (hot ?: 0) < hotTarget - 2) "$hot→$hotTarget°" else "${hot ?: "--"}°"
+        "$hotText / ${bed?.current?.toInt() ?: "--"}°"
+    }
+    MachineType.LASER -> "${strings.workshop.powerMetric}${machine.status.laserPower?.toInt() ?: "--"}"
+    MachineType.CNC -> "${strings.workshop.spindleMetric}${machine.status.spindleRpm?.toInt() ?: "--"}${strings.workshop.rpmSuffix}"
+}
+
+/** Fase térmica relevante de una máquina, o `null` si no está calentando ni lista. */
+private fun heatingPhase(machine: Machine): ThermalPhase? {
+    if (machine.type != MachineType.PRINTER) return null
+    val phases = listOf(thermalPhaseOf(machine.status.hotend), thermalPhaseOf(machine.status.bed))
+    return when {
+        ThermalPhase.HEATING in phases -> ThermalPhase.HEATING
+        ThermalPhase.READY in phases -> ThermalPhase.READY
+        else -> null
+    }
+}
+
+@Composable
+private fun MachineIdleLine(machine: Machine) {
+    val strings = LocalStrings.current
+    val heat = heatingPhase(machine)
+    if (heat != null && machine.online) {
+        val heating = heat == ThermalPhase.HEATING
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.LocalFireDepartment,
+                null,
+                tint = if (heating) NopalWarning else NopalGreen,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                "  ${if (heating) strings.workshop.heating else strings.workshop.tempReady} · ${machineSummary(machine, strings)}",
+                color = if (heating) NopalWarning else NopalGreen,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Text(machineSummary(machine, strings), color = NopalTextSecondary, style = MaterialTheme.typography.bodySmall)
+    }
 }

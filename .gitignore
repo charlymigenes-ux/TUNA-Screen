@@ -11,3 +11,7 @@
 app/build/
 app/release/
 app/debug/
+keystore.properties
+keystore/
+*.jks
+*.keystore

@@ -123,6 +123,8 @@ import com.nopal.tunascreen.ui.theme.NopalSurfaceElevated
 import com.nopal.tunascreen.ui.theme.NopalTextPrimary
 import com.nopal.tunascreen.ui.theme.NopalTextSecondary
 import com.nopal.tunascreen.ui.theme.NopalWarning
+import com.nopal.tunascreen.ui.i18n.AppStrings
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -130,7 +132,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val PRINTING_STATES = setOf("printing", "running", "working")
+internal val PRINTING_STATES = setOf("printing", "running", "working")
 
 // Klipper rechaza extruir por debajo de min_extrude_temp (170 °C por defecto);
 // solo sirve para avisar antes de mandar la orden, el firmware decide.
@@ -144,15 +146,15 @@ private const val EXTRUDE_FEED = 300.0
 private const val CONSOLE_REFRESH_MS = 5_000L
 
 // Tonos de estado: caliente (naranja), enfriando (azul), listo (verde).
-private val HeatColor = Color(0xFFFF8A3D)
-private val CoolColor = Color(0xFF27BDEB)
-private val PauseNeon = Color(0xFFFFB020)
-private val CancelNeon = Color(0xFFFF4D5E)
-private val HeatNeon = Color(0xFF3DDC84)
-private val HomeColor = Color(0xFFB794F6)
+internal val HeatColor = Color(0xFFFF8A3D)
+internal val CoolColor = Color(0xFF27BDEB)
+internal val PauseNeon = Color(0xFFFFB020)
+internal val CancelNeon = Color(0xFFFF4D5E)
+internal val HeatNeon = Color(0xFF3DDC84)
+internal val HomeColor = Color(0xFFB794F6)
 
-private val PanelGap = 6.dp
-private val ColumnGap = 8.dp
+internal val PanelGap = 6.dp
+internal val ColumnGap = 8.dp
 
 /**
  * Tablero horizontal de impresora (5″ a PC): barra de estado arriba, menú
@@ -220,7 +222,7 @@ internal fun PrinterLandscapeDashboard(
 private enum class RightSection { MOVEMENT, CONSOLE }
 
 @Composable
-private fun ScrollColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(ColumnGap),
@@ -240,8 +242,8 @@ private fun phaseColor(phase: ThermalPhase): Color = when (phase) {
 
 private data class ThermalSummary(val phase: ThermalPhase, val text: String)
 
-private fun thermalSummary(machine: Machine): ThermalSummary? {
-    val heaters = listOf("Extrusor" to machine.status.hotend, "Cama" to machine.status.bed)
+private fun thermalSummary(machine: Machine, strings: AppStrings): ThermalSummary? {
+    val heaters = listOf(strings.common.extruder to machine.status.hotend, strings.common.bed to machine.status.bed)
         .map { (name, temp) -> Triple(name, temp, thermalPhaseOf(temp)) }
 
     fun detail(phase: ThermalPhase): String =
@@ -253,11 +255,11 @@ private fun thermalSummary(machine: Machine): ThermalSummary? {
 
     return when {
         heaters.any { it.third == ThermalPhase.HEATING } ->
-            ThermalSummary(ThermalPhase.HEATING, "Calentando · ${detail(ThermalPhase.HEATING)}")
+            ThermalSummary(ThermalPhase.HEATING, "${strings.workshop.heating} · ${detail(ThermalPhase.HEATING)}")
         heaters.any { it.third == ThermalPhase.COOLING } ->
-            ThermalSummary(ThermalPhase.COOLING, "Enfriando · ${detail(ThermalPhase.COOLING)}")
+            ThermalSummary(ThermalPhase.COOLING, "${strings.workshop.cooling} · ${detail(ThermalPhase.COOLING)}")
         heaters.any { it.third == ThermalPhase.READY } ->
-            ThermalSummary(ThermalPhase.READY, "Temperatura lista")
+            ThermalSummary(ThermalPhase.READY, strings.workshop.tempReady)
         else -> null
     }
 }
@@ -266,12 +268,13 @@ private data class ChipData(val text: String, val color: Color, val icon: ImageV
 
 @Composable
 private fun chipFor(machine: Machine, homePhase: HomePhase?): ChipData? {
+    val strings = LocalStrings.current
     when (homePhase) {
-        HomePhase.HOMING -> return ChipData("Haciendo home…", HomeColor, Icons.Default.Home, true)
-        HomePhase.DONE -> return ChipData("Home completado", NopalGreen, Icons.Default.CheckCircle, false)
+        HomePhase.HOMING -> return ChipData(strings.machine.homing, HomeColor, Icons.Default.Home, true)
+        HomePhase.DONE -> return ChipData(strings.machine.homeDone, NopalGreen, Icons.Default.CheckCircle, false)
         null -> Unit
     }
-    val summary = thermalSummary(machine) ?: return null
+    val summary = thermalSummary(machine, strings) ?: return null
     return ChipData(
         summary.text,
         phaseColor(summary.phase),
@@ -325,7 +328,8 @@ private fun StatusChip(machine: Machine, homePhase: HomePhase?) {
 // ── Barra de estado ──
 
 @Composable
-private fun PrinterStatusBar(machine: Machine, host: String?, connection: ConnectionState, homePhase: HomePhase?) {
+internal fun PrinterStatusBar(machine: Machine, host: String?, connection: ConnectionState, homePhase: HomePhase?) {
+    val strings = LocalStrings.current
     val look = statusLook(machine)
     val time by produceState(initialValue = clockNow()) {
         while (true) {
@@ -350,7 +354,7 @@ private fun PrinterStatusBar(machine: Machine, host: String?, connection: Connec
         ) {
             Icon(
                 if (linked) Icons.Default.Wifi else Icons.Default.WifiOff,
-                if (linked) "Conectado a NOPAL" else "Sin conexión con NOPAL",
+                if (linked) strings.machine.connectedToNopal else strings.machine.noConnectionToNopal,
                 tint = if (linked) NopalGreen else NopalWarning,
                 modifier = Modifier.size(16.dp),
             )
@@ -374,14 +378,15 @@ private fun PrinterStatusBar(machine: Machine, host: String?, connection: Connec
 private fun clockNow(): String = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
 
 @Composable
-private fun ErrorStrip(message: String, onDismiss: () -> Unit) {
+internal fun ErrorStrip(message: String, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
     Surface(color = NopalDanger.copy(alpha = 0.18f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(message, color = NopalTextPrimary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text("OK", color = NopalGreen) }
+            TextButton(onClick = onDismiss) { Text(strings.common.ok, color = NopalGreen) }
         }
     }
 }
@@ -389,24 +394,25 @@ private fun ErrorStrip(message: String, onDismiss: () -> Unit) {
 // ── Menú lateral ──
 
 @Composable
-private fun SideNav(machine: Machine, onBack: () -> Unit, onCommand: (MachineCommand) -> Unit) {
+internal fun SideNav(machine: Machine, onBack: () -> Unit, onCommand: (MachineCommand) -> Unit) {
+    val strings = LocalStrings.current
     var showAdjustments by remember { mutableStateOf(false) }
     val adjustments = listOf(
-        Triple("set_speed_factor", "Velocidad ${machine.status.speedFactor?.roundToInt() ?: 100}%", Icons.Default.Speed) to MachineCommand.SPEED_FACTOR,
-        Triple("set_flow_factor", "Flujo ${machine.status.flowFactor?.roundToInt() ?: 100}%", Icons.Default.Tune) to MachineCommand.FLOW_FACTOR,
-        Triple("set_z_offset", "Offset Z ${"%.2f".format(machine.status.zOffset ?: 0.0)} mm", Icons.Default.KeyboardArrowDown) to MachineCommand.Z_OFFSET,
+        Triple("set_speed_factor", "${strings.machine.speedLabel} ${machine.status.speedFactor?.roundToInt() ?: 100}%", Icons.Default.Speed) to MachineCommand.SPEED_FACTOR,
+        Triple("set_flow_factor", "${strings.machine.flowLabel} ${machine.status.flowFactor?.roundToInt() ?: 100}%", Icons.Default.Tune) to MachineCommand.FLOW_FACTOR,
+        Triple("set_z_offset", "${strings.machine.zOffsetLabel} ${"%.2f".format(machine.status.zOffset ?: 0.0)} mm", Icons.Default.KeyboardArrowDown) to MachineCommand.Z_OFFSET,
     ).filter { (spec, _) -> machine.actions.contains(spec.first) }
     val hasEndstops = machine.has(Capability.ENDSTOPS)
 
     if (showAdjustments) {
         AlertDialog(
             onDismissRequest = { showAdjustments = false },
-            title = { Text("Ajustes de impresión") },
+            title = { Text(strings.machine.printAdjustments) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (hasEndstops) {
                         QuickActionButton(
-                            label = "Revisar límites de carrera",
+                            label = strings.machine.checkEndstops,
                             icon = Icons.Default.LinearScale,
                             onClick = {
                                 showAdjustments = false
@@ -428,7 +434,7 @@ private fun SideNav(machine: Machine, onBack: () -> Unit, onCommand: (MachineCom
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAdjustments = false }) { Text("CERRAR") } },
+            confirmButton = { TextButton(onClick = { showAdjustments = false }) { Text(strings.common.closeUpper) } },
         )
     }
 
@@ -443,13 +449,13 @@ private fun SideNav(machine: Machine, onBack: () -> Unit, onCommand: (MachineCom
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NavItem("TABLERO", Icons.Default.Home, selected = true) {}
-            NavItem("TALLER", Icons.Default.GridView, selected = false, onClick = onBack)
+            NavItem(strings.machine.sideNavDashboard, Icons.Default.Home, selected = true) {}
+            NavItem(strings.machine.sideNavWorkshop, Icons.Default.GridView, selected = false, onClick = onBack)
             if (machine.actions.contains("run_macro")) {
-                NavItem("MACROS", Icons.Default.Apps, selected = false) { onCommand(MachineCommand.MACROS) }
+                NavItem(strings.machine.sideNavMacros, Icons.Default.Apps, selected = false) { onCommand(MachineCommand.MACROS) }
             }
             if (adjustments.isNotEmpty() || hasEndstops) {
-                NavItem("AJUSTES", Icons.Default.Settings, selected = false) { showAdjustments = true }
+                NavItem(strings.machine.sideNavAdjustments, Icons.Default.Settings, selected = false) { showAdjustments = true }
             }
         }
     }
@@ -484,7 +490,7 @@ private fun NavItem(label: String, icon: ImageVector, selected: Boolean, onClick
 // ── Paneles ──
 
 @Composable
-private fun Panel(
+internal fun Panel(
     title: String,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
@@ -492,6 +498,7 @@ private fun Panel(
     onHeaderClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val strings = LocalStrings.current
     Surface(
         color = NopalSurface,
         shape = RoundedCornerShape(10.dp),
@@ -513,7 +520,7 @@ private fun Panel(
                     if (onHeaderClick != null) {
                         Icon(
                             if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            if (expanded) "Contraer $title" else "Abrir $title",
+                            if (expanded) "${strings.machine.collapse} $title" else "${strings.machine.expand} $title",
                             tint = NopalTextSecondary,
                             modifier = Modifier.size(20.dp),
                         )
@@ -535,27 +542,31 @@ private fun Panel(
     }
 }
 
-private data class StatusLook(val label: String, val hint: String, val color: Color, val icon: ImageVector)
+internal data class StatusLook(val label: String, val hint: String, val color: Color, val icon: ImageVector)
 
 @Composable
-private fun statusLook(machine: Machine): StatusLook = when {
-    !machine.online -> StatusLook("SIN CONEXIÓN", "NOPAL no ve esta impresora.", NopalDanger, Icons.Default.Warning)
-    else -> when (machine.status.state) {
-        "printing", "running", "working" ->
-            StatusLook("IMPRIMIENDO", "Trabajo en curso.", NopalGreen, Icons.Default.CheckCircle)
-        "paused" -> StatusLook("EN PAUSA", "El trabajo está detenido.", NopalWarning, Icons.Default.PauseCircle)
-        "error" -> StatusLook("ERROR", "Revisa la impresora.", NopalDanger, Icons.Default.Warning)
-        "completed" -> StatusLook("TERMINADO", "El trabajo terminó.", NopalGreen, Icons.Default.CheckCircle)
-        "idle", "ready", "standby" -> StatusLook("LISTA", "Lista para trabajar.", NopalGreen, Icons.Default.CheckCircle)
-        else -> StatusLook(machine.status.state.uppercase(), "", NopalTextSecondary, Icons.Default.CheckCircle)
+internal fun statusLook(machine: Machine): StatusLook {
+    val strings = LocalStrings.current
+    return when {
+        !machine.online -> StatusLook(strings.machine.statusNoConnection, strings.machine.statusNoMachineHint, NopalDanger, Icons.Default.Warning)
+        else -> when (machine.status.state) {
+            "printing", "running", "working" ->
+                StatusLook(strings.machine.statusPrinting, strings.machine.statusPrintingHint, NopalGreen, Icons.Default.CheckCircle)
+            "paused" -> StatusLook(strings.machine.statusPaused, strings.machine.statusPausedHint, NopalWarning, Icons.Default.PauseCircle)
+            "error" -> StatusLook(strings.machine.statusError, strings.machine.statusErrorHint, NopalDanger, Icons.Default.Warning)
+            "completed" -> StatusLook(strings.machine.statusCompleted, strings.machine.statusCompletedHint, NopalGreen, Icons.Default.CheckCircle)
+            "idle", "ready", "standby" -> StatusLook(strings.machine.statusIdle, strings.machine.statusIdleHint, NopalGreen, Icons.Default.CheckCircle)
+            else -> StatusLook(machine.status.state.uppercase(), "", NopalTextSecondary, Icons.Default.CheckCircle)
+        }
     }
 }
 
 @Composable
 private fun JobPanel(machine: Machine) {
+    val strings = LocalStrings.current
     val job = machine.status.job
     val percent = (job?.percent ?: 0).coerceIn(0, 100)
-    Panel("TRABAJO") {
+    Panel(strings.machine.jobPanelTitle) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(NopalSurfaceElevated),
@@ -565,7 +576,7 @@ private fun JobPanel(machine: Machine) {
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    job?.filename ?: "Ningún trabajo activo",
+                    job?.filename ?: strings.machine.noActiveJob,
                     color = NopalTextPrimary,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
@@ -587,9 +598,9 @@ private fun JobPanel(machine: Machine) {
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
-                MetricLine("ALTURA Z", machine.status.position?.z?.let { "%.1f mm".format(it) })
-                MetricLine("VELOCIDAD", machine.status.speedFactor?.let { "${it.roundToInt()}%" })
-                MetricLine("FLUJO", machine.status.flowFactor?.let { "${it.roundToInt()}%" })
+                MetricLine(strings.machine.zHeightLabel, machine.status.position?.z?.let { "%.1f mm".format(it) })
+                MetricLine(strings.machine.speedControl, machine.status.speedFactor?.let { "${it.roundToInt()}%" })
+                MetricLine(strings.machine.flowControl, machine.status.flowFactor?.let { "${it.roundToInt()}%" })
             }
         }
         Surface(color = NopalSurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -598,16 +609,16 @@ private fun JobPanel(machine: Machine) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TimeBlock("TRANSCURRIDO", job?.elapsedS)
+                TimeBlock(strings.machine.elapsedUpper, job?.elapsedS)
                 Icon(Icons.Default.Schedule, null, tint = NopalTextSecondary, modifier = Modifier.size(18.dp))
-                TimeBlock("RESTANTE", job?.remainingS)
+                TimeBlock(strings.machine.remainingUpper, job?.remainingS)
             }
         }
     }
 }
 
 @Composable
-private fun MetricLine(label: String, value: String?) {
+internal fun MetricLine(label: String, value: String?) {
     if (value == null) return
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
@@ -616,14 +627,14 @@ private fun MetricLine(label: String, value: String?) {
 }
 
 @Composable
-private fun TimeBlock(label: String, seconds: Long?) {
+internal fun TimeBlock(label: String, seconds: Long?) {
     Column {
         Text(label, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
         Text(clock(seconds), color = NopalTextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 }
 
-private fun clock(seconds: Long?): String {
+internal fun clock(seconds: Long?): String {
     if (seconds == null) return "--:--:--"
     return "%02d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
 }
@@ -636,18 +647,19 @@ private fun QuickActions(
     onCancelRequest: () -> Unit,
     onCommand: (MachineCommand) -> Unit,
 ) {
+    val strings = LocalStrings.current
     val paused = machine.status.state == "paused"
-    Panel("ACCIONES RÁPIDAS") {
+    Panel(strings.machine.quickActionsTitle) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActionTile(
-                label = if (paused) "REANUDAR" else "PAUSAR",
+                label = if (paused) strings.machine.resume else strings.machine.pause,
                 icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                 tint = PauseNeon,
                 enabled = isJobActive && machine.supports(if (paused) "resume" else "pause"),
                 modifier = Modifier.weight(1f),
             ) { if (paused) viewModel.resume() else viewModel.pause() }
             ActionTile(
-                label = "CANCELAR",
+                label = strings.machine.cancel,
                 icon = Icons.Default.Stop,
                 tint = CancelNeon,
                 enabled = isJobActive && machine.supports("cancel"),
@@ -655,14 +667,14 @@ private fun QuickActions(
                 onClick = onCancelRequest,
             )
             ActionTile(
-                label = "CALENTAR",
+                label = strings.machine.heat,
                 icon = Icons.Default.DeviceThermostat,
                 tint = HeatNeon,
                 enabled = machine.supports("set_temperature"),
                 modifier = Modifier.weight(1f),
             ) { onCommand(MachineCommand.PREHEAT) }
             ActionTile(
-                label = "ENFRIAR",
+                label = strings.dialogs.cool,
                 icon = Icons.Default.AcUnit,
                 tint = CoolColor,
                 enabled = machine.supports("set_temperature"),
@@ -676,7 +688,7 @@ private fun QuickActions(
 }
 
 @Composable
-private fun ActionTile(
+internal fun ActionTile(
     label: String,
     icon: ImageVector,
     tint: Color,
@@ -719,12 +731,13 @@ private fun ActionTile(
 
 @Composable
 private fun TemperaturesPanel(machine: Machine, viewModel: MachineViewModel) {
+    val strings = LocalStrings.current
     val canSet = machine.supports("set_temperature")
-    Panel("TEMPERATURAS") {
-        TemperatureRow("EXTRUSOR", Icons.Default.Thermostat, machine.status.hotend, HOTEND_MAX_C, canSet) {
+    Panel(strings.machine.temperatures) {
+        TemperatureRow(strings.machine.extruder, Icons.Default.Thermostat, machine.status.hotend, HOTEND_MAX_C, canSet) {
             viewModel.setTemperature("hotend", it)
         }
-        TemperatureRow("CAMA", Icons.Default.HotTub, machine.status.bed, BED_MAX_C, canSet) {
+        TemperatureRow(strings.machine.bed, Icons.Default.HotTub, machine.status.bed, BED_MAX_C, canSet) {
             viewModel.setTemperature("bed", it)
         }
     }
@@ -741,6 +754,7 @@ private fun TemperatureRow(
     editable: Boolean,
     onTarget: (Double) -> Unit,
 ) {
+    val strings = LocalStrings.current
     val current = temp?.current
     val tone = phaseColor(thermalPhaseOf(temp))
     val reported = temp?.target?.roundToInt() ?: 0
@@ -771,21 +785,21 @@ private fun TemperatureRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("OBJETIVO", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                Text(strings.machine.target, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 if (editable) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TargetStepButton(Icons.Default.Remove, "Bajar objetivo de $label", shown > 0) {
+                        TargetStepButton(Icons.Default.Remove, strings.machine.lowerTarget(label), shown > 0) {
                             pending = (shown - TARGET_STEP_C).coerceAtLeast(0)
                         }
                         Text(
-                            if (shown == 0) "OFF" else "$shown°C",
+                            if (shown == 0) strings.common.off else "$shown°C",
                             color = if (pending != null) NopalWarning else NopalTextPrimary,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.widthIn(min = 44.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
-                        TargetStepButton(Icons.Default.Add, "Subir objetivo de $label", shown < maxTarget) {
+                        TargetStepButton(Icons.Default.Add, strings.machine.raiseTarget(label), shown < maxTarget) {
                             pending = (shown + TARGET_STEP_C).coerceAtMost(maxTarget)
                         }
                     }
@@ -820,7 +834,12 @@ private fun TargetStepButton(icon: ImageVector, description: String, enabled: Bo
 }
 
 @Composable
-private fun StepChips(options: List<Double>, selected: Double, onSelect: (Double) -> Unit) {
+internal fun StepChips(
+    options: List<Double>,
+    selected: Double,
+    unit: String = "mm",
+    onSelect: (Double) -> Unit,
+) {
     // Fichas compactas que se reparten el ancho: con 4 opciones en una columna
     // angosta los FilterChip estándar se aplastan.
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -835,7 +854,7 @@ private fun StepChips(options: List<Double>, selected: Double, onSelect: (Double
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Text(
-                        "${if (step % 1.0 == 0.0) step.toInt().toString() else step.toString()} mm",
+                        "${if (step % 1.0 == 0.0) step.toInt().toString() else step.toString()}${if (unit.isEmpty()) "" else " $unit"}",
                         color = if (isSelected) NopalGreen else NopalTextPrimary,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -851,12 +870,13 @@ private fun StepChips(options: List<Double>, selected: Double, onSelect: (Double
 @Composable
 private fun ExtrusionPanel(machine: Machine, viewModel: MachineViewModel, printing: Boolean) {
     if (!machine.actions.contains("extrude")) return
+    val strings = LocalStrings.current
     var length by remember { mutableStateOf(10.0) }
     val hotend = machine.status.hotend?.current
     val cold = hotend != null && hotend < MIN_EXTRUDE_TEMP_C
     val enabled = machine.supports("extrude") && !printing && !cold
 
-    Panel("EXTRUSIÓN") {
+    Panel(strings.machine.extrusionTitle) {
         StepChips(listOf(1.0, 5.0, 10.0, 25.0), length) { length = it }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
@@ -866,7 +886,7 @@ private fun ExtrusionPanel(machine: Machine, viewModel: MachineViewModel, printi
                 modifier = Modifier.weight(1f).height(40.dp),
             ) {
                 Icon(Icons.Default.KeyboardDoubleArrowUp, null, modifier = Modifier.size(18.dp))
-                Text(" RETRAER", fontSize = 12.sp)
+                Text(" ${strings.machine.retract}", fontSize = 12.sp)
             }
             Button(
                 onClick = { viewModel.extrude(length, EXTRUDE_FEED) },
@@ -875,12 +895,12 @@ private fun ExtrusionPanel(machine: Machine, viewModel: MachineViewModel, printi
                 modifier = Modifier.weight(1f).height(40.dp),
             ) {
                 Icon(Icons.Default.KeyboardDoubleArrowDown, null, modifier = Modifier.size(18.dp))
-                Text(" EXTRUIR", fontSize = 12.sp)
+                Text(" ${strings.machine.extrude}", fontSize = 12.sp)
             }
         }
         val hint = when {
-            printing -> "Pausa el trabajo para extruir."
-            cold -> "Calienta el hotend a ${MIN_EXTRUDE_TEMP_C.roundToInt()} °C o más para extruir (ahora ${hotend?.roundToInt()} °C)."
+            printing -> strings.machine.pauseToExtrude
+            cold -> strings.machine.coldExtrudeHint(MIN_EXTRUDE_TEMP_C.roundToInt(), hotend?.roundToInt() ?: 0)
             else -> null
         }
         hint?.let { Text(it, color = NopalWarning, style = MaterialTheme.typography.labelSmall) }
@@ -890,6 +910,7 @@ private fun ExtrusionPanel(machine: Machine, viewModel: MachineViewModel, printi
 @Composable
 private fun FanPanel(machine: Machine, viewModel: MachineViewModel) {
     if (!machine.actions.contains("set_fan")) return
+    val strings = LocalStrings.current
     val reported = (machine.status.fanPercent ?: 0.0).toFloat().coerceIn(0f, 100f)
     var dragged by remember { mutableFloatStateOf(Float.NaN) }
     // El valor local vive hasta que NOPAL reporta un porcentaje nuevo; así el
@@ -897,11 +918,11 @@ private fun FanPanel(machine: Machine, viewModel: MachineViewModel) {
     LaunchedEffect(reported) { dragged = Float.NaN }
     val shown = if (dragged.isNaN()) reported else dragged
 
-    Panel("VENTILADOR") {
+    Panel(strings.machine.fanPanelTitle) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Air, null, tint = NopalTextSecondary, modifier = Modifier.size(22.dp))
             Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-                Text("PIEZA", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                Text(strings.machine.partFan, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 Slider(
                     value = shown,
                     onValueChange = { dragged = it },
@@ -933,6 +954,7 @@ private fun MovementPanel(
     onHeaderClick: (() -> Unit)?,
 ) {
     if (!machine.actions.contains("move") && !machine.actions.contains("home")) return
+    val strings = LocalStrings.current
     var step by remember { mutableStateOf(10.0) }
     val canMove = machine.supports("move") && !printing
     val canHome = machine.supports("home") && !printing
@@ -944,20 +966,20 @@ private fun MovementPanel(
     if (confirmMotorsOff) {
         AlertDialog(
             onDismissRequest = { confirmMotorsOff = false },
-            title = { Text("¿Apagar motores?") },
-            text = { Text("Los ejes quedan libres y se pierde la posición: hará falta hacer home otra vez.") },
+            title = { Text(strings.dialogs.motorsOffQuestion) },
+            text = { Text(strings.dialogs.motorsOffHint) },
             confirmButton = {
                 Button(onClick = {
                     confirmMotorsOff = false
                     viewModel.disableMotors()
-                }) { Text("APAGAR MOTORES") }
+                }) { Text(strings.dialogs.motorsOffConfirm) }
             },
-            dismissButton = { TextButton(onClick = { confirmMotorsOff = false }) { Text("NO APAGAR") } },
+            dismissButton = { TextButton(onClick = { confirmMotorsOff = false }) { Text(strings.dialogs.motorsOffKeep) } },
         )
     }
 
     Panel(
-        "MOVIMIENTO",
+        strings.machine.movementTitle,
         expanded = expanded,
         onHeaderClick = onHeaderClick,
         trailing = {
@@ -975,13 +997,13 @@ private fun MovementPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                JogButton(Icons.Default.KeyboardArrowUp, "Y positivo", canMove) { viewModel.move("Y", step, XY_FEED) }
+                JogButton(Icons.Default.KeyboardArrowUp, strings.machine.jogYPositive, canMove) { viewModel.move("Y", step, XY_FEED) }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    JogButton(Icons.Default.KeyboardArrowLeft, "X negativo", canMove) { viewModel.move("X", -step, XY_FEED) }
-                    JogButton(Icons.Default.Home, "Home de todos los ejes", canHome) { viewModel.home() }
-                    JogButton(Icons.Default.KeyboardArrowRight, "X positivo", canMove) { viewModel.move("X", step, XY_FEED) }
+                    JogButton(Icons.Default.KeyboardArrowLeft, strings.machine.jogXNegative, canMove) { viewModel.move("X", -step, XY_FEED) }
+                    JogButton(Icons.Default.Home, strings.machine.jogHomeAll, canHome) { viewModel.home() }
+                    JogButton(Icons.Default.KeyboardArrowRight, strings.machine.jogXPositive, canMove) { viewModel.move("X", step, XY_FEED) }
                 }
-                JogButton(Icons.Default.KeyboardArrowDown, "Y negativo", canMove) { viewModel.move("Y", -step, XY_FEED) }
+                JogButton(Icons.Default.KeyboardArrowDown, strings.machine.jogYNegative, canMove) { viewModel.move("Y", -step, XY_FEED) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 JogLabelButton("Z+", canMove) { viewModel.move("Z", step, Z_FEED) }
@@ -995,7 +1017,7 @@ private fun MovementPanel(
                     enabled = canHome,
                     contentPadding = PaddingValues(horizontal = 2.dp),
                     modifier = Modifier.weight(1f).height(32.dp),
-                ) { Text("HOME $axis", fontSize = 11.sp) }
+                ) { Text(strings.dialogs.homeAxis(axis), fontSize = 11.sp) }
             }
         }
         if (machine.actions.contains("disable_motors")) {
@@ -1006,17 +1028,17 @@ private fun MovementPanel(
                 modifier = Modifier.fillMaxWidth().height(34.dp),
             ) {
                 Icon(Icons.Default.PowerSettingsNew, null, modifier = Modifier.size(16.dp))
-                Text(" APAGAR MOTORES", fontSize = 11.sp)
+                Text(" ${strings.dialogs.motorsOffConfirm}", fontSize = 11.sp)
             }
         }
         if (printing) {
-            Text("Pausa el trabajo para mover los ejes.", color = NopalWarning, style = MaterialTheme.typography.labelSmall)
+            Text(strings.machine.pauseToMove, color = NopalWarning, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
 
 @Composable
-private fun JogButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun JogButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
@@ -1027,7 +1049,7 @@ private fun JogButton(icon: ImageVector, description: String, enabled: Boolean, 
 }
 
 @Composable
-private fun JogLabelButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun JogLabelButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
@@ -1045,6 +1067,7 @@ private fun ConsolePanel(
     onHeaderClick: (() -> Unit)?,
 ) {
     if (!machine.actions.contains("send_console_command")) return
+    val strings = LocalStrings.current
     val messages by viewModel.console.collectAsState()
     var command by remember { mutableStateOf("") }
     // Solo consulta la consola mientras está abierta.
@@ -1056,7 +1079,7 @@ private fun ConsolePanel(
         }
     }
 
-    Panel("CONSOLA", expanded = expanded, onHeaderClick = onHeaderClick) {
+    Panel(strings.machine.consoleTitle, expanded = expanded, onHeaderClick = onHeaderClick) {
         Surface(
             color = NopalSurfaceElevated,
             shape = RoundedCornerShape(6.dp),
@@ -1067,11 +1090,11 @@ private fun ConsolePanel(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 if (messages.isEmpty()) {
-                    Text("Sin mensajes recientes.", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.dialogs.noMessages, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
                 messages.takeLast(30).forEach { message ->
                     Text(
-                        message.message.ifBlank { "(${message.type ?: "evento"})" },
+                        message.message.ifBlank { message.type?.let { "($it)" } ?: strings.dialogs.event },
                         color = NopalTextPrimary,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
@@ -1087,7 +1110,7 @@ private fun ConsolePanel(
             OutlinedTextField(
                 value = command,
                 onValueChange = { command = it },
-                placeholder = { Text("Enviar comando…", fontSize = 12.sp) },
+                placeholder = { Text(strings.machine.consolePlaceholder, fontSize = 12.sp) },
                 singleLine = true,
                 enabled = machine.online,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -1098,7 +1121,7 @@ private fun ConsolePanel(
                     command = ""
                 },
                 enabled = machine.online && command.isNotBlank(),
-            ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar comando", tint = NopalGreen) }
+            ) { Icon(Icons.AutoMirrored.Filled.Send, strings.machine.sendCommandDesc, tint = NopalGreen) }
         }
     }
 }

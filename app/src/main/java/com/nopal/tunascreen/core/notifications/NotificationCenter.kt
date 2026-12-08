@@ -21,6 +21,9 @@ import com.nopal.tunascreen.core.model.ThermalPhase
 import com.nopal.tunascreen.core.model.isFullyHomed
 import com.nopal.tunascreen.core.model.thermalPhaseOf
 import com.nopal.tunascreen.core.repository.NopalRepository
+import com.nopal.tunascreen.ui.theme.AppearanceStore
+import com.nopal.tunascreen.ui.i18n.AppStrings
+import com.nopal.tunascreen.ui.i18n.stringsFor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,7 @@ class NotificationCenter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: NopalRepository,
     private val store: NotificationStore,
+    private val appearanceStore: AppearanceStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var previous: Map<String, Machine> = emptyMap()
@@ -66,9 +70,10 @@ class NotificationCenter @Inject constructor(
     fun sendTest() {
         scope.launch {
             val prefs = store.prefs.first()
+            val strings = stringsFor(appearanceStore.language.first())
             deliver(
                 prefs,
-                MachineAlert(AlertEvent.JOB_FINISHED, "test", "Prueba de aviso", "Así se verá un aviso de TUNA-Screen."),
+                MachineAlert(AlertEvent.JOB_FINISHED, "test", strings.notifications.testTitle, strings.notifications.testBody),
             )
         }
     }
@@ -81,9 +86,10 @@ class NotificationCenter @Inject constructor(
     private suspend fun handle(machines: List<Machine>) {
         val before = previous
         previous = machines.associateBy { it.id }
+        val strings = stringsFor(appearanceStore.language.first())
         // Sin estado previo de esa máquina (primer snapshot) no hay cambio que avisar.
         val changes = machines.flatMap { machine ->
-            before[machine.id]?.let { alertsFor(it, machine) }.orEmpty()
+            before[machine.id]?.let { alertsFor(it, machine, strings) }.orEmpty()
         }
         if (changes.isEmpty()) return
         val prefs = store.prefs.first()
@@ -156,46 +162,55 @@ class NotificationCenter @Inject constructor(
     }
 
     internal companion object {
-        fun alertsFor(before: Machine, after: Machine): List<MachineAlert> {
+        fun alertsFor(before: Machine, after: Machine, strings: AppStrings): List<MachineAlert> {
             val alerts = mutableListOf<MachineAlert>()
 
+            fun eventTitle(event: AlertEvent): String = when (event) {
+                AlertEvent.HEATING_READY -> strings.notifications.eventHeatingTitle
+                AlertEvent.COOLED_DOWN -> strings.notifications.eventCooledTitle
+                AlertEvent.HOME_DONE -> strings.notifications.eventHomeTitle
+                AlertEvent.JOB_FINISHED -> strings.notifications.eventJobDoneTitle
+                AlertEvent.JOB_PAUSED -> strings.notifications.eventJobPausedTitle
+                AlertEvent.JOB_ERROR -> strings.notifications.eventErrorTitle
+                AlertEvent.MACHINE_OFFLINE -> strings.notifications.eventOfflineTitle
+            }
+
             fun add(event: AlertEvent, text: String) {
-                alerts.add(MachineAlert(event, after.id, "${after.name}: ${event.title}", text))
+                alerts.add(MachineAlert(event, after.id, "${after.name}: ${eventTitle(event)}", text))
             }
 
             if (before.online && !after.online) {
-                add(AlertEvent.MACHINE_OFFLINE, "${after.name} dejó de responder.")
+                add(AlertEvent.MACHINE_OFFLINE, strings.notifications.stoppedResponding(after.name))
             }
             if (!after.online) return alerts
 
             if (before.status.homedAxes != null && !isFullyHomed(before.status.homedAxes) &&
                 isFullyHomed(after.status.homedAxes)
             ) {
-                add(AlertEvent.HOME_DONE, "Los ejes X, Y y Z están en home.")
+                add(AlertEvent.HOME_DONE, strings.notifications.homed)
             }
             val was = before.status.state
             val now = after.status.state
-            val file = (after.status.job?.filename ?: before.status.job?.filename)
-                ?.let { " ($it)" }.orEmpty()
-            if (now == "error" && was != "error") add(AlertEvent.JOB_ERROR, "${after.name} reporta un error.")
-            if (now == "paused" && was != "paused") add(AlertEvent.JOB_PAUSED, "El trabajo$file está en pausa.")
+            val jobName = (after.status.job?.filename ?: before.status.job?.filename).orEmpty()
+            if (now == "error" && was != "error") add(AlertEvent.JOB_ERROR, strings.notifications.reportsError(after.name))
+            if (now == "paused" && was != "paused") add(AlertEvent.JOB_PAUSED, strings.notifications.jobPaused(jobName))
             val finished = (now == "completed" && was != "completed") ||
                 (was in PRINTING_STATES && now in setOf("idle", "ready", "standby") &&
                     (before.status.job?.percent ?: 0) >= 98)
-            if (finished) add(AlertEvent.JOB_FINISHED, "El trabajo$file terminó.")
+            if (finished) add(AlertEvent.JOB_FINISHED, strings.notifications.jobFinished(jobName))
 
             val heaters = listOf(
-                Triple("Extrusor", before.status.hotend, after.status.hotend),
-                Triple("Cama", before.status.bed, after.status.bed),
+                Triple(strings.notifications.extruderLabel, before.status.hotend, after.status.hotend),
+                Triple(strings.notifications.bedLabel, before.status.bed, after.status.bed),
             )
             heaters.forEach { (name, b, a) ->
                 val phaseBefore = thermalPhaseOf(b)
                 val phaseAfter = thermalPhaseOf(a)
                 if (phaseBefore == ThermalPhase.HEATING && phaseAfter == ThermalPhase.READY) {
-                    add(AlertEvent.HEATING_READY, "$name llegó a ${a?.current?.roundToInt()}°C.")
+                    add(AlertEvent.HEATING_READY, strings.notifications.reachedTemp(name, a?.current?.roundToInt()?.toString() ?: "--"))
                 }
                 if (phaseBefore == ThermalPhase.COOLING && phaseAfter == ThermalPhase.IDLE) {
-                    add(AlertEvent.COOLED_DOWN, "$name ya se enfrió (${a?.current?.roundToInt()}°C).")
+                    add(AlertEvent.COOLED_DOWN, strings.notifications.cooled(name, a?.current?.roundToInt()?.toString() ?: "--"))
                 }
             }
             return alerts

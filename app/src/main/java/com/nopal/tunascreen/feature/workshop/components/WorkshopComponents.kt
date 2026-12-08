@@ -39,17 +39,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nopal.tunascreen.R
 import com.nopal.tunascreen.ui.theme.*
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 @Composable
 fun WorkshopTopBar(
-    title: String = "Taller",
+    title: String,
     connectionStatus: String,
     onlineSummary: String? = null,
     onSettingsClick: (() -> Unit)? = null
 ) {
+    val strings = LocalStrings.current
     val time by produceState(initialValue = workshopCurrentTime()) {
         while (true) {
             value = workshopCurrentTime()
@@ -57,8 +59,8 @@ fun WorkshopTopBar(
         }
     }
     val statusColor = when (connectionStatus) {
-        "Conectado" -> NopalGreen
-        "Conectando" -> NopalWarning
+        strings.common.connected -> NopalGreen
+        strings.common.connecting -> NopalWarning
         else -> NopalDanger
     }
     Row(
@@ -134,7 +136,7 @@ fun WorkshopTopBar(
         
         if (onSettingsClick != null) {
             IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Outlined.Settings, "Ajustes", tint = NopalTextPrimary)
+                Icon(Icons.Outlined.Settings, strings.settings.title, tint = NopalTextPrimary)
             }
         }
     }
@@ -308,6 +310,7 @@ fun CameraCard(
     online: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     Surface(
         color = NopalSurface,
         shape = RoundedCornerShape(8.dp),
@@ -326,7 +329,7 @@ fun CameraCard(
                     modifier = Modifier.padding(8.dp)
                 ) {
                     Text(
-                        text = if (online) "DISPONIBLE" else "SIN CONEXIÓN",
+                        text = if (online) strings.cameras.availableBadge else strings.common.noConnection,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (online) NopalGreen else NopalTextSecondary,
@@ -358,7 +361,7 @@ fun CameraCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Cámara declarada por NOPAL",
+                        text = strings.cameras.declared,
                         style = MaterialTheme.typography.labelSmall,
                         color = NopalTextSecondary
                     )
@@ -402,6 +405,7 @@ fun WorkshopBottomNav(
     selectedTab: String,
     onTabSelected: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
     Surface(
         color = NopalChrome,
         modifier = Modifier
@@ -414,13 +418,13 @@ fun WorkshopBottomNav(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            NavItem("Taller", Icons.Filled.Home, selectedTab == "workshop", Modifier.weight(1f)) { onTabSelected("workshop") }
-            NavItem("Máquinas", Icons.Filled.PrecisionManufacturing, selectedTab == "machines", Modifier.weight(1f)) { onTabSelected("machines") }
-            NavItem("Trabajos", Icons.Filled.Assignment, selectedTab == "jobs", Modifier.weight(1f)) { onTabSelected("jobs") }
-            NavItem("Cámaras", Icons.Filled.Videocam, selectedTab == "cameras", Modifier.weight(1f)) { onTabSelected("cameras") }
-            NavItem("Materiales", Icons.Filled.Inventory2, selectedTab == "materials", Modifier.weight(1f)) { onTabSelected("materials") }
-            NavItem("Accesorios", Icons.Filled.Power, selectedTab == "accessories", Modifier.weight(1f)) { onTabSelected("accessories") }
-            NavItem("Ajustes", Icons.Filled.Settings, selectedTab == "settings", Modifier.weight(1f)) { onTabSelected("settings") }
+            NavItem(strings.workshop.title, Icons.Filled.Home, selectedTab == "workshop", Modifier.weight(1f)) { onTabSelected("workshop") }
+            NavItem(strings.machines.title, Icons.Filled.PrecisionManufacturing, selectedTab == "machines", Modifier.weight(1f)) { onTabSelected("machines") }
+            NavItem(strings.workshop.jobsTitle, Icons.Filled.Assignment, selectedTab == "jobs", Modifier.weight(1f)) { onTabSelected("jobs") }
+            NavItem(strings.cameras.title, Icons.Filled.Videocam, selectedTab == "cameras", Modifier.weight(1f)) { onTabSelected("cameras") }
+            NavItem(strings.workshop.materialsTitle, Icons.Filled.Inventory2, selectedTab == "materials", Modifier.weight(1f)) { onTabSelected("materials") }
+            NavItem(strings.workshop.accessoriesNav, Icons.Filled.Power, selectedTab == "accessories", Modifier.weight(1f)) { onTabSelected("accessories") }
+            NavItem(strings.settings.title, Icons.Filled.Settings, selectedTab == "settings", Modifier.weight(1f)) { onTabSelected("settings") }
         }
     }
 }

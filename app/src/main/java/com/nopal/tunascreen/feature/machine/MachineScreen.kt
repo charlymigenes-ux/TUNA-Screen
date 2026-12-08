@@ -68,9 +68,12 @@ import com.nopal.tunascreen.feature.machine.components.JobProgressCard
 import com.nopal.tunascreen.feature.machine.components.MachineControlButton
 import com.nopal.tunascreen.feature.machine.components.MachineJobPreview
 import com.nopal.tunascreen.feature.machine.components.NopalTopBar
+import com.nopal.tunascreen.feature.machine.components.LaserLandscapeDashboard
 import com.nopal.tunascreen.feature.machine.components.PrinterLandscapeDashboard
 import com.nopal.tunascreen.feature.machine.components.QuickActionButton
 import com.nopal.tunascreen.feature.machine.components.TemperatureCard
+import com.nopal.tunascreen.ui.i18n.LocalStrings
+import com.nopal.tunascreen.ui.i18n.machineTypeName
 import com.nopal.tunascreen.ui.theme.NopalBackground
 import com.nopal.tunascreen.ui.theme.NopalChrome
 import com.nopal.tunascreen.ui.theme.NopalGreen
@@ -94,13 +97,14 @@ fun MachineScreen(
     val machine by viewModel.machine.collectAsState()
     val error by viewModel.actionError.collectAsState()
     val currentMachine = machine ?: return
+    val strings = LocalStrings.current
     val isJobActive = currentMachine.status.state in setOf("printing", "paused", "working", "running")
     val displayProfile = LocalDisplayProfile.current.profile
     var pendingCommand by remember { mutableStateOf<MachineCommand?>(null) }
     var confirmCancel by remember { mutableStateOf(false) }
-    // En pantallas que no son de máquina compacta la impresora usa un panel
-    // único con sus propias acciones rápidas, así que no lleva barra inferior.
-    val usesPrinterDashboard = !displayProfile.isCompactMachine && currentMachine.type == MachineType.PRINTER
+    // En pantallas que no son de máquina compacta cada máquina (impresora, láser o
+    // CNC) usa un tablero único con sus propias acciones, sin barra inferior.
+    val usesLandscapeDashboard = !displayProfile.isCompactMachine
 
     if (confirmCancel) {
         ConfirmCancelJobDialog(
@@ -120,17 +124,17 @@ fun MachineScreen(
 
     Scaffold(
         topBar = {
-            if (!usesPrinterDashboard) NopalTopBar(
+            if (!usesLandscapeDashboard) NopalTopBar(
                 machineName = currentMachine.name,
-                machineSubtitle = currentMachine.type.displayName(),
-                status = if (currentMachine.online) currentMachine.status.state else "OFFLINE",
+                machineSubtitle = machineTypeName(currentMachine.type, strings),
+                status = if (currentMachine.online) currentMachine.status.state else strings.machine.statusOffline,
                 online = currentMachine.online,
                 onListClick = onBack,
                 onAdvancedClick = if (displayProfile.isCompactMachine) null else onAdvanced,
             )
         },
         bottomBar = {
-            if (!usesPrinterDashboard) {
+            if (!usesLandscapeDashboard) {
                 MachineBottomControlBar(
                     machine = currentMachine,
                     viewModel = viewModel,
@@ -144,18 +148,33 @@ fun MachineScreen(
         },
         containerColor = NopalBackground,
     ) { padding ->
-        if (usesPrinterDashboard) {
-            PrinterLandscapeDashboard(
-                machine = currentMachine,
-                viewModel = viewModel,
-                isJobActive = isJobActive,
-                error = error,
-                onDismissError = viewModel::dismissError,
-                onBack = onBack,
-                onCancelRequest = { confirmCancel = true },
-                onCommand = { pendingCommand = it },
-                modifier = Modifier.padding(padding).padding(8.dp),
-            )
+        if (usesLandscapeDashboard) {
+            val dashboardModifier = Modifier.padding(padding).padding(8.dp)
+            if (currentMachine.type == MachineType.PRINTER) {
+                PrinterLandscapeDashboard(
+                    machine = currentMachine,
+                    viewModel = viewModel,
+                    isJobActive = isJobActive,
+                    error = error,
+                    onDismissError = viewModel::dismissError,
+                    onBack = onBack,
+                    onCancelRequest = { confirmCancel = true },
+                    onCommand = { pendingCommand = it },
+                    modifier = dashboardModifier,
+                )
+            } else {
+                LaserLandscapeDashboard(
+                    machine = currentMachine,
+                    viewModel = viewModel,
+                    isJobActive = isJobActive,
+                    error = error,
+                    onDismissError = viewModel::dismissError,
+                    onBack = onBack,
+                    onCancelRequest = { confirmCancel = true },
+                    onCommand = { pendingCommand = it },
+                    modifier = dashboardModifier,
+                )
+            }
             return@Scaffold
         }
         Column(
@@ -164,21 +183,13 @@ fun MachineScreen(
             error?.let {
                 Snackbar(
                     action = {
-                        TextButton(onClick = viewModel::dismissError) { Text("OK", color = NopalGreen) }
+                        TextButton(onClick = viewModel::dismissError) { Text(strings.common.ok, color = NopalGreen) }
                     },
                     modifier = Modifier.padding(bottom = 8.dp),
                 ) { Text(it) }
             }
 
-            if (displayProfile.isCompactMachine) {
-                CompactMachineContent(currentMachine)
-            } else {
-                when (currentMachine.type) {
-                    MachineType.PRINTER -> Unit // lo dibuja PrinterLandscapeDashboard
-                    MachineType.LASER -> LaserMachineContent(currentMachine) { pendingCommand = it }
-                    MachineType.CNC -> CncMachineContent(currentMachine) { pendingCommand = it }
-                }
-            }
+            CompactMachineContent(currentMachine)
         }
     }
 }
@@ -196,6 +207,7 @@ private fun CompactMachineContent(machine: Machine) {
 
 @Composable
 private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) {
+    val strings = LocalStrings.current
     val stateColor = machineStateColor(machine)
     val job = machine.status.job
     Surface(
@@ -208,7 +220,7 @@ private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) 
             modifier = Modifier.fillMaxSize().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(machine.type.displayName().uppercase(), color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
+            Text(machineTypeName(machine.type, strings).uppercase(), color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(52.dp).clip(RoundedCornerShape(26.dp))
@@ -225,13 +237,13 @@ private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) 
                 Spacer(modifier = Modifier.size(12.dp))
                 Column {
                     Text(
-                        if (machine.online) machine.status.state.uppercase() else "SIN CONEXIÓN",
+                        if (machine.online) machine.status.state.uppercase() else strings.machine.statusNoConnection,
                         color = stateColor,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        if (machine.online) "NOPAL conectado" else "Revisa la conexión",
+                        if (machine.online) strings.machine.nopalConnected else strings.machine.checkConnection,
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -239,7 +251,7 @@ private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) 
             }
 
             Spacer(modifier = Modifier.weight(1f))
-            Text(job?.filename ?: "Sin trabajo activo", color = NopalTextPrimary, fontWeight = FontWeight.Medium)
+            Text(job?.filename ?: strings.machine.noActiveJob, color = NopalTextPrimary, fontWeight = FontWeight.Medium)
             LinearProgressIndicator(
                 progress = { (job?.percent ?: 0).coerceIn(0, 100) / 100f },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
@@ -248,7 +260,7 @@ private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) 
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${job?.percent ?: 0}%", color = stateColor, fontWeight = FontWeight.Bold)
-                Text("Restante ${formatTime(job?.remainingS)}", color = NopalTextSecondary)
+                Text("${strings.common.remaining} ${formatTime(job?.remainingS)}", color = NopalTextSecondary)
             }
         }
     }
@@ -256,6 +268,7 @@ private fun CompactStatusPanel(machine: Machine, modifier: Modifier = Modifier) 
 
 @Composable
 private fun CompactTelemetryPanel(machine: Machine, modifier: Modifier = Modifier) {
+    val strings = LocalStrings.current
     Surface(
         color = NopalSurface,
         shape = RoundedCornerShape(10.dp),
@@ -268,9 +281,9 @@ private fun CompactTelemetryPanel(machine: Machine, modifier: Modifier = Modifie
         ) {
             Text(
                 when (machine.type) {
-                    MachineType.PRINTER -> "TEMPERATURAS"
-                    MachineType.LASER -> "LÁSER"
-                    MachineType.CNC -> "MECANIZADO"
+                    MachineType.PRINTER -> strings.machine.temperatures
+                    MachineType.LASER -> strings.machine.laserSection
+                    MachineType.CNC -> strings.machine.machining
                 },
                 color = NopalGreen,
                 style = MaterialTheme.typography.labelLarge,
@@ -278,19 +291,19 @@ private fun CompactTelemetryPanel(machine: Machine, modifier: Modifier = Modifie
             )
             when (machine.type) {
                 MachineType.PRINTER -> {
-                    CompactMetric("HOTEND", "${machine.status.hotend?.current?.toInt() ?: "--"} °C", Icons.Default.Thermostat)
-                    CompactMetric("CAMA", "${machine.status.bed?.current?.toInt() ?: "--"} °C", Icons.Default.HotTub)
-                    CompactMetric("POSICIÓN", positionText(machine), Icons.Default.MyLocation)
+                    CompactMetric(strings.machine.hotend, "${machine.status.hotend?.current?.toInt() ?: "--"} °C", Icons.Default.Thermostat)
+                    CompactMetric(strings.machine.bed, "${machine.status.bed?.current?.toInt() ?: "--"} °C", Icons.Default.HotTub)
+                    CompactMetric(strings.machine.position, positionText(machine), Icons.Default.MyLocation)
                 }
                 MachineType.LASER -> {
-                    CompactMetric("POTENCIA S", "${machine.status.laserPower?.toInt() ?: "--"}", Icons.Default.LightMode)
-                    CompactMetric("AVANCE", "${machine.status.feed?.toInt() ?: "--"} mm/min", Icons.Default.Speed)
-                    CompactMetric("POSICIÓN", positionText(machine), Icons.Default.MyLocation)
+                    CompactMetric(strings.machine.powerS, "${machine.status.laserPower?.toInt() ?: "--"}", Icons.Default.LightMode)
+                    CompactMetric(strings.machine.feed, "${machine.status.feed?.toInt() ?: "--"} mm/min", Icons.Default.Speed)
+                    CompactMetric(strings.machine.position, positionText(machine), Icons.Default.MyLocation)
                 }
                 MachineType.CNC -> {
-                    CompactMetric("HUSILLO", "${machine.status.spindleRpm?.toInt() ?: "--"} rpm", Icons.Default.PrecisionManufacturing)
-                    CompactMetric("AVANCE", "${machine.status.feed?.toInt() ?: "--"} mm/min", Icons.Default.Speed)
-                    CompactMetric("POSICIÓN", positionText(machine), Icons.Default.MyLocation)
+                    CompactMetric(strings.machine.spindle, "${machine.status.spindleRpm?.toInt() ?: "--"} rpm", Icons.Default.PrecisionManufacturing)
+                    CompactMetric(strings.machine.feed, "${machine.status.feed?.toInt() ?: "--"} mm/min", Icons.Default.Speed)
+                    CompactMetric(strings.machine.position, positionText(machine), Icons.Default.MyLocation)
                 }
             }
         }
@@ -315,183 +328,6 @@ private fun ColumnScope.CompactMetric(label: String, value: String, icon: ImageV
 }
 
 @Composable
-private fun LaserMachineContent(machine: Machine, onCommand: (MachineCommand) -> Unit) {
-    MachineColumns(
-        machine = machine,
-        leftTitle = "LÁSER",
-        left = {
-            MachineMetricCard("POTENCIA", machine.status.laserPower?.toInt()?.toString() ?: "--", "S", Icons.Default.LightMode)
-            MachineMetricCard("AVANCE", machine.status.feed?.toInt()?.toString() ?: "--", "mm/min", Icons.Default.Speed)
-            MachineMetricCard("POSICIÓN", positionText(machine), "mm", Icons.Default.MyLocation)
-        },
-        rightTitle = "CONTROLES LÁSER",
-        right = {
-            SupportedAction(
-                machine, "set_laser_power", "Potencia láser",
-                Icons.Default.LightMode, MachineCommand.LASER_POWER, onCommand,
-            )
-            SupportedAction(
-                machine, "set_air_assist", "Air assist",
-                Icons.Default.Air, MachineCommand.AIR_ASSIST, onCommand,
-            )
-        },
-    )
-}
-
-@Composable
-private fun CncMachineContent(machine: Machine, onCommand: (MachineCommand) -> Unit) {
-    MachineColumns(
-        machine = machine,
-        leftTitle = "MECANIZADO CNC",
-        left = {
-            MachineMetricCard("HUSILLO", machine.status.spindleRpm?.toInt()?.toString() ?: "--", "rpm", Icons.Default.PrecisionManufacturing)
-            MachineMetricCard("AVANCE", machine.status.feed?.toInt()?.toString() ?: "--", "mm/min", Icons.Default.Speed)
-            MachineMetricCard("POSICIÓN", positionText(machine), "mm", Icons.Default.MyLocation)
-        },
-        rightTitle = "CONTROLES CNC",
-        right = {
-            SupportedAction(
-                machine, "set_work_zero", "Cero XYZ",
-                Icons.Default.MyLocation, MachineCommand.WORK_ZERO, onCommand,
-            )
-            SupportedAction(
-                machine, "set_spindle", "Husillo y RPM",
-                Icons.Default.PrecisionManufacturing, MachineCommand.SPINDLE, onCommand,
-            )
-            SupportedAction(
-                machine, "set_coolant", "Refrigerante",
-                Icons.Default.WaterDrop, MachineCommand.COOLANT, onCommand,
-            )
-        },
-    )
-}
-
-@Composable
-private fun MachineColumns(
-    machine: Machine,
-    leftTitle: String,
-    left: @Composable ColumnScope.() -> Unit,
-    rightTitle: String,
-    right: @Composable ColumnScope.() -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(0.25f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SectionHeader(leftTitle)
-            left()
-        }
-        Column(
-            modifier = Modifier.weight(0.5f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SectionHeader(
-                when (machine.type) {
-                    MachineType.PRINTER -> "VISTA PREVIA DE IMPRESIÓN"
-                    MachineType.LASER -> "VISTA PREVIA DEL GRABADO"
-                    MachineType.CNC -> "VISTA PREVIA DEL MECANIZADO"
-                },
-            )
-            MachineJobPreview(
-                zPos = "%.2f".format(machine.status.position?.z ?: 0.0),
-                yPos = "%.2f".format(machine.status.position?.y ?: 0.0),
-                xPos = "%.2f".format(machine.status.position?.x ?: 0.0),
-            )
-            val job = machine.status.job
-            JobProgressCard(
-                filename = job?.filename ?: "Ningún trabajo activo",
-                percent = job?.percent ?: 0,
-                elapsed = formatTime(job?.elapsedS),
-                remaining = formatTime(job?.remainingS),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(0.25f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SectionHeader(rightTitle)
-            right()
-        }
-    }
-}
-
-@Composable
-private fun MachineMetricCard(
-    label: String,
-    value: String,
-    unit: String,
-    icon: ImageVector,
-) {
-    Surface(
-        color = NopalSurface,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, null, tint = NopalGreen, modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.size(12.dp))
-            Column {
-                Text(label, color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
-                Text(
-                    text = "$value $unit",
-                    color = NopalGreen,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SupportedAction(
-    machine: Machine,
-    action: String,
-    label: String,
-    icon: ImageVector,
-    command: MachineCommand,
-    onCommand: (MachineCommand) -> Unit,
-) {
-    if (machine.actions.contains(action)) {
-        QuickActionButton(
-            label = label,
-            icon = icon,
-            onClick = { onCommand(command) },
-            enabled = machine.online,
-        )
-    }
-}
-
-@Composable
-fun SectionHeader(title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            color = NopalGreen,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            tint = NopalTextSecondary,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-@Composable
 private fun MachineBottomControlBar(
     machine: Machine,
     viewModel: MachineViewModel,
@@ -503,6 +339,7 @@ private fun MachineBottomControlBar(
 ) {
     val type = machine.type
     val compact = displayProfile.isCompactMachine
+    val strings = LocalStrings.current
     Surface(
         color = NopalChrome,
         modifier = Modifier.fillMaxWidth().height(if (compact) 84.dp else 100.dp)
@@ -514,32 +351,32 @@ private fun MachineBottomControlBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MachineControlButton(
-                "HOME", Icons.Default.Home, { viewModel.home() },
+                strings.machine.home, Icons.Default.Home, { viewModel.home() },
                 enabled = machine.supports("home"), modifier = Modifier.weight(1f),
             )
             if (compact) {
                 if (displayProfile != DisplayProfile.MACHINE_35) {
                     MachineControlButton(
-                        "MOVER", Icons.Default.OpenWith, { onCommand(MachineCommand.MOVE) },
+                        strings.machine.move, Icons.Default.OpenWith, { onCommand(MachineCommand.MOVE) },
                         enabled = machine.supports("move"), modifier = Modifier.weight(1f),
                     )
                 }
                 when (type) {
                     MachineType.PRINTER -> MachineControlButton(
-                        "EXTRUIR", Icons.Default.KeyboardDoubleArrowDown, { onCommand(MachineCommand.EXTRUDE) },
+                        strings.machine.extrude, Icons.Default.KeyboardDoubleArrowDown, { onCommand(MachineCommand.EXTRUDE) },
                         enabled = machine.supports("extrude"), modifier = Modifier.weight(1f),
                     )
                     MachineType.LASER -> MachineControlButton(
-                        "POTENCIA", Icons.Default.LightMode, { onCommand(MachineCommand.LASER_POWER) },
+                        strings.machine.power, Icons.Default.LightMode, { onCommand(MachineCommand.LASER_POWER) },
                         enabled = machine.supports("set_laser_power"), modifier = Modifier.weight(1f),
                     )
                     MachineType.CNC -> MachineControlButton(
-                        "HUSILLO", Icons.Default.PrecisionManufacturing, { onCommand(MachineCommand.SPINDLE) },
+                        strings.machine.spindle, Icons.Default.PrecisionManufacturing, { onCommand(MachineCommand.SPINDLE) },
                         enabled = machine.supports("set_spindle"), modifier = Modifier.weight(1f),
                     )
                 }
                 MachineControlButton(
-                    label = if (isPaused) "REANUDAR" else "PAUSAR",
+                    label = if (isPaused) strings.machine.resume else strings.machine.pause,
                     icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                     onClick = { if (isPaused) viewModel.resume() else viewModel.pause() },
                     isSelected = true,
@@ -547,7 +384,7 @@ private fun MachineBottomControlBar(
                     modifier = Modifier.weight(1f),
                 )
                 MachineControlButton(
-                    "CANCELAR",
+                    strings.machine.cancel,
                     Icons.Default.Stop,
                     onCancelRequest,
                     isDanger = true,
@@ -558,37 +395,37 @@ private fun MachineBottomControlBar(
             }
 
             MachineControlButton(
-                "MOVER", Icons.Default.OpenWith, { onCommand(MachineCommand.MOVE) },
+                strings.machine.move, Icons.Default.OpenWith, { onCommand(MachineCommand.MOVE) },
                 enabled = machine.supports("move"), modifier = Modifier.weight(1f),
             )
 
             when (type) {
                 MachineType.PRINTER -> {
                     MachineControlButton(
-                        "EXTRUIR", Icons.Default.KeyboardDoubleArrowDown, { onCommand(MachineCommand.EXTRUDE) },
+                        strings.machine.extrude, Icons.Default.KeyboardDoubleArrowDown, { onCommand(MachineCommand.EXTRUDE) },
                         enabled = machine.supports("extrude"), modifier = Modifier.weight(1f),
                     )
                     MachineControlButton(
-                        "PRECALENTAR", Icons.Default.DeviceThermostat, { onCommand(MachineCommand.PREHEAT) },
+                        strings.machine.preheat, Icons.Default.DeviceThermostat, { onCommand(MachineCommand.PREHEAT) },
                         enabled = machine.supports("set_temperature"), modifier = Modifier.weight(1f),
                     )
                 }
                 MachineType.LASER -> {
                     MachineControlButton(
-                        "POTENCIA", Icons.Default.LightMode, { onCommand(MachineCommand.LASER_POWER) },
+                        strings.machine.power, Icons.Default.LightMode, { onCommand(MachineCommand.LASER_POWER) },
                         enabled = machine.supports("set_laser_power"), modifier = Modifier.weight(1f),
                     )
                 }
                 MachineType.CNC -> {
                     MachineControlButton(
-                        "CERO XYZ", Icons.Default.MyLocation, { onCommand(MachineCommand.WORK_ZERO) },
+                        strings.machine.workZero, Icons.Default.MyLocation, { onCommand(MachineCommand.WORK_ZERO) },
                         enabled = machine.supports("set_work_zero"), modifier = Modifier.weight(1f),
                     )
                 }
             }
 
             MachineControlButton(
-                label = if (isPaused) "REANUDAR" else "PAUSAR",
+                label = if (isPaused) strings.machine.resume else strings.machine.pause,
                 icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                 onClick = { if (isPaused) viewModel.resume() else viewModel.pause() },
                 isSelected = true,
@@ -596,7 +433,7 @@ private fun MachineBottomControlBar(
                 modifier = Modifier.weight(1f),
             )
             MachineControlButton(
-                "CANCELAR",
+                strings.machine.cancel,
                 Icons.Default.Stop,
                 onCancelRequest,
                 isDanger = true,
@@ -607,11 +444,11 @@ private fun MachineBottomControlBar(
             when (type) {
                 MachineType.PRINTER -> Unit
                 MachineType.LASER -> MachineControlButton(
-                    "AIR ASSIST", Icons.Default.Air, { onCommand(MachineCommand.AIR_ASSIST) },
+                    strings.machine.airAssist, Icons.Default.Air, { onCommand(MachineCommand.AIR_ASSIST) },
                     enabled = machine.supports("set_air_assist"), modifier = Modifier.weight(1f),
                 )
                 MachineType.CNC -> MachineControlButton(
-                    "HUSILLO", Icons.Default.PrecisionManufacturing, { onCommand(MachineCommand.SPINDLE) },
+                    strings.machine.spindle, Icons.Default.PrecisionManufacturing, { onCommand(MachineCommand.SPINDLE) },
                     enabled = machine.supports("set_spindle"), modifier = Modifier.weight(1f),
                 )
             }
@@ -625,12 +462,6 @@ private fun machineStateColor(machine: Machine): Color = when {
     machine.status.state == "paused" -> NopalWarning
     machine.status.state == "error" -> NopalDanger
     else -> NopalGreen
-}
-
-private fun MachineType.displayName(): String = when (this) {
-    MachineType.PRINTER -> "Impresora 3D"
-    MachineType.LASER -> "Láser"
-    MachineType.CNC -> "CNC"
 }
 
 private fun positionText(machine: Machine): String {

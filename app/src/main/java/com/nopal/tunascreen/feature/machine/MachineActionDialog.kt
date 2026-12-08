@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 
 internal enum class MachineCommand {
     MOVE,
@@ -49,82 +50,83 @@ internal fun MachineActionDialog(
     viewModel: MachineViewModel,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     when (command) {
         MachineCommand.MOVE -> MoveDialog(viewModel, onDismiss)
         MachineCommand.EXTRUDE -> ExtrudeDialog(viewModel, onDismiss)
         MachineCommand.PREHEAT -> PreheatDialog(viewModel, onDismiss)
         MachineCommand.LASER_POWER -> PowerDialog(
-            title = "Potencia láser",
-            label = "Potencia S (0–100000)",
+            title = strings.dialogs.laserPower,
+            label = strings.dialogs.laserPowerRange,
             initial = "500",
-            safetyText = "Verifica que el área esté protegida antes de encender el láser.",
+            safetyText = strings.dialogs.laserPowerWarn,
             onEnable = { viewModel.setLaserPower(true, it) },
             onDisable = { viewModel.setLaserPower(false, 0.0) },
             onDismiss = onDismiss,
         )
         MachineCommand.AIR_ASSIST -> ToggleDialog(
-            title = "Air assist",
-            body = "Controla la salida M8/M9 configurada para asistencia de aire.",
+            title = strings.dialogs.airAssist,
+            body = strings.dialogs.airAssistHint,
             onEnable = { viewModel.setAirAssist(true) },
             onDisable = { viewModel.setAirAssist(false) },
             onDismiss = onDismiss,
         )
         MachineCommand.WORK_ZERO -> ConfirmDialog(
-            title = "Establecer cero XYZ",
-            body = "La posición actual se guardará como cero de trabajo para X, Y y Z.",
-            confirmLabel = "ESTABLECER",
+            title = strings.dialogs.workZero,
+            body = strings.dialogs.workZeroHint,
+            confirmLabel = strings.dialogs.set,
             onConfirm = { viewModel.setWorkZero() },
             onDismiss = onDismiss,
         )
         MachineCommand.SPINDLE -> PowerDialog(
-            title = "Husillo CNC",
-            label = "RPM",
+            title = strings.dialogs.cncSpindle,
+            label = strings.dialogs.rpm,
             initial = "10000",
-            safetyText = "Confirma que la herramienta y la pieza estén bien sujetas.",
+            safetyText = strings.dialogs.spindleWarn,
             onEnable = { viewModel.setSpindle(true, it) },
             onDisable = { viewModel.setSpindle(false, 0.0) },
             onDismiss = onDismiss,
         )
         MachineCommand.COOLANT -> ToggleDialog(
-            title = "Refrigerante",
-            body = "Controla la salida M8/M9 configurada para refrigerante.",
+            title = strings.dialogs.coolant,
+            body = strings.dialogs.coolantHint,
             onEnable = { viewModel.setCoolant(true) },
             onDisable = { viewModel.setCoolant(false) },
             onDismiss = onDismiss,
         )
         MachineCommand.FAN -> ValueDialog(
-            title = "Ventilador de capa",
-            label = "Potencia (0–100 %)",
+            title = strings.dialogs.layerFan,
+            label = strings.dialogs.fanRange,
             initial = "100",
             range = 0.0..100.0,
-            confirmLabel = "APLICAR",
+            confirmLabel = strings.common.apply,
             onConfirm = viewModel::setFan,
             onDismiss = onDismiss,
         )
         MachineCommand.SPEED_FACTOR -> ValueDialog(
-            title = "Velocidad de impresión",
-            label = "Factor (10–300 %)",
+            title = strings.dialogs.printSpeed,
+            label = strings.dialogs.factorRange,
             initial = "100",
             range = 10.0..300.0,
-            confirmLabel = "APLICAR",
+            confirmLabel = strings.common.apply,
             onConfirm = viewModel::setSpeedFactor,
             onDismiss = onDismiss,
         )
         MachineCommand.FLOW_FACTOR -> ValueDialog(
-            title = "Flujo de material",
-            label = "Factor (10–300 %)",
+            title = strings.dialogs.materialFlow,
+            label = strings.dialogs.factorRange,
             initial = "100",
             range = 10.0..300.0,
-            confirmLabel = "APLICAR",
+            confirmLabel = strings.common.apply,
             onConfirm = viewModel::setFlowFactor,
             onDismiss = onDismiss,
         )
         MachineCommand.Z_OFFSET -> ValueDialog(
-            title = "Offset Z",
-            label = "Offset absoluto (-10 a 10 mm)",
+            title = strings.dialogs.zOffset,
+            label = strings.dialogs.zOffsetRange,
             initial = "0.00",
             range = -10.0..10.0,
-            confirmLabel = "MOVER Z",
+            confirmLabel = strings.dialogs.moveZ,
             onConfirm = viewModel::setZOffset,
             onDismiss = onDismiss,
         )
@@ -139,12 +141,13 @@ private fun MoveDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
     var axis by remember { mutableStateOf("X") }
     var distance by remember { mutableStateOf("10") }
     var feed by remember { mutableStateOf("1000") }
+    val strings = LocalStrings.current
     val distanceValue = distance.toDoubleOrNull()
     val feedValue = feed.toDoubleOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Mover eje") },
+        title = { Text(strings.dialogs.moveAxis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,12 +158,12 @@ private fun MoveDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("X", "Y", "Z").forEach { homeAxis ->
                         TextButton(onClick = { viewModel.home(homeAxis) }) {
-                            Text("HOME $homeAxis")
+                            Text(strings.dialogs.homeAxis(homeAxis))
                         }
                     }
                 }
-                NumberField(distance, { distance = it }, "Distancia (mm)")
-                NumberField(feed, { feed = it }, "Velocidad (mm/min)")
+                NumberField(distance, { distance = it }, strings.dialogs.distanceMm)
+                NumberField(feed, { feed = it }, strings.dialogs.speedMmMin)
             }
         },
         confirmButton = {
@@ -170,9 +173,9 @@ private fun MoveDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                     viewModel.move(axis, distanceValue ?: return@Button, feedValue ?: return@Button)
                     onDismiss()
                 },
-            ) { Text("MOVER") }
+            ) { Text(strings.dialogs.move) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCELAR") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) } },
     )
 }
 
@@ -187,6 +190,7 @@ private fun ValueDialog(
     onDismiss: () -> Unit,
 ) {
     var value by remember { mutableStateOf(initial) }
+    val strings = LocalStrings.current
     val numeric = value.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -201,18 +205,19 @@ private fun ValueDialog(
                 },
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCELAR") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) } },
     )
 }
 
 @Composable
 private fun ConsoleDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
     val messages by viewModel.console.collectAsState()
     var command by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.loadConsole() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Consola G-code") },
+        title = { Text(strings.dialogs.gcodeConsole) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(
@@ -220,15 +225,15 @@ private fun ConsoleDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (messages.isEmpty()) Text("Sin mensajes recientes.")
+                    if (messages.isEmpty()) Text(strings.dialogs.noMessages)
                     messages.takeLast(30).forEach { message ->
-                        Text(message.message.ifBlank { "(${message.type ?: "evento"})" })
+                        Text(message.message.ifBlank { message.type?.let { "($it)" } ?: strings.dialogs.event })
                     }
                 }
                 OutlinedTextField(
                     value = command,
                     onValueChange = { command = it },
-                    label = { Text("Comando") },
+                    label = { Text(strings.dialogs.command) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -241,12 +246,12 @@ private fun ConsoleDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                     viewModel.sendConsoleCommand(command.trim())
                     command = ""
                 },
-            ) { Text("ENVIAR") }
+            ) { Text(strings.dialogs.send) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { viewModel.loadConsole() }) { Text("ACTUALIZAR") }
-                TextButton(onClick = onDismiss) { Text("CERRAR") }
+                TextButton(onClick = { viewModel.loadConsole() }) { Text(strings.dialogs.refresh) }
+                TextButton(onClick = onDismiss) { Text(strings.dialogs.close) }
             }
         },
     )
@@ -256,16 +261,17 @@ private fun ConsoleDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
 private fun ExtrudeDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
     var distance by remember { mutableStateOf("10") }
     var feed by remember { mutableStateOf("300") }
+    val strings = LocalStrings.current
     val distanceValue = distance.toDoubleOrNull()
     val feedValue = feed.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Extruir filamento") },
+        title = { Text(strings.dialogs.extrudeTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Usa una distancia negativa para retraer.")
-                NumberField(distance, { distance = it }, "Distancia (mm)")
-                NumberField(feed, { feed = it }, "Velocidad (mm/min)")
+                Text(strings.dialogs.extrudeHint)
+                NumberField(distance, { distance = it }, strings.dialogs.distanceMm)
+                NumberField(feed, { feed = it }, strings.dialogs.speedMmMin)
             }
         },
         confirmButton = {
@@ -275,9 +281,9 @@ private fun ExtrudeDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                     viewModel.extrude(distanceValue ?: return@Button, feedValue ?: return@Button)
                     onDismiss()
                 },
-            ) { Text("EJECUTAR") }
+            ) { Text(strings.dialogs.extrudeRun) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCELAR") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) } },
     )
 }
 
@@ -292,6 +298,7 @@ private fun PowerDialog(
     onDismiss: () -> Unit,
 ) {
     var value by remember { mutableStateOf(initial) }
+    val strings = LocalStrings.current
     val numeric = value.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -309,15 +316,15 @@ private fun PowerDialog(
                     onEnable(numeric ?: return@Button)
                     onDismiss()
                 },
-            ) { Text("ENCENDER") }
+            ) { Text(strings.dialogs.turnOn) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
                     onDisable()
                     onDismiss()
-                }) { Text("APAGAR") }
-                TextButton(onClick = onDismiss) { Text("CANCELAR") }
+                }) { Text(strings.dialogs.turnOff) }
+                TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) }
             }
         },
     )
@@ -331,6 +338,7 @@ private fun ToggleDialog(
     onDisable: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -339,15 +347,15 @@ private fun ToggleDialog(
             Button(onClick = {
                 onEnable()
                 onDismiss()
-            }) { Text("ENCENDER") }
+            }) { Text(strings.dialogs.turnOn) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
                     onDisable()
                     onDismiss()
-                }) { Text("APAGAR") }
-                TextButton(onClick = onDismiss) { Text("CANCELAR") }
+                }) { Text(strings.dialogs.turnOff) }
+                TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) }
             }
         },
     )
@@ -361,6 +369,7 @@ private fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -371,7 +380,7 @@ private fun ConfirmDialog(
                 onDismiss()
             }) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCELAR") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.dialogs.cancel) } },
     )
 }
 

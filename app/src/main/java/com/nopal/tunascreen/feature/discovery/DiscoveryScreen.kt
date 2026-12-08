@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 
 @Composable
 fun DiscoveryScreen(
@@ -27,6 +28,7 @@ fun DiscoveryScreen(
     viewModel: DiscoveryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val strings = LocalStrings.current
 
     Column(
         modifier = Modifier
@@ -34,8 +36,8 @@ fun DiscoveryScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Conectá tu servidor NOPAL", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
-        Text("Buscando NOPAL en tu red local...")
+        Text(strings.discovery.title, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        Text(strings.discovery.searching)
 
         if (state.discovered.isNotEmpty()) {
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
@@ -50,26 +52,26 @@ fun DiscoveryScreen(
                             Text("${server.host}:${server.port}")
                         }
                         Button(onClick = {
-                            viewModel.checkAndProceed(server.host, server.port) {
+                            viewModel.checkAndProceed(server.host, server.port, strings) {
                                 onServerChosen(server.host, server.port)
                             }
-                        }) { Text("Elegir") }
+                        }) { Text(strings.discovery.choose) }
                     }
                 }
             }
         }
 
-        Text("Conexión manual")
+        Text(strings.discovery.manual)
         OutlinedTextField(
             value = state.manualHost,
             onValueChange = viewModel::onManualHostChange,
-            label = { Text("IP de NOPAL") },
+            label = { Text(strings.discovery.ipLabel) },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = state.manualPort,
             onValueChange = viewModel::onManualPortChange,
-            label = { Text("Puerto") },
+            label = { Text(strings.discovery.portLabel) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -81,10 +83,10 @@ fun DiscoveryScreen(
             } else {
                 Button(onClick = {
                     val port = state.manualPort.toIntOrNull() ?: 8420
-                    viewModel.checkAndProceed(state.manualHost, port) {
+                    viewModel.checkAndProceed(state.manualHost, port, strings) {
                         onServerChosen(state.manualHost, port)
                     }
-                }) { Text("Conectar") }
+                }) { Text(strings.discovery.connect) }
             }
         }
     }

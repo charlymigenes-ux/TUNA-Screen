@@ -13,6 +13,7 @@ import com.nopal.tunascreen.core.repository.NopalRepository
 import com.nopal.tunascreen.ui.theme.AppearanceStore
 import com.nopal.tunascreen.ui.theme.TunaThemeMode
 import com.nopal.tunascreen.ui.theme.DisplayModeOverride
+import com.nopal.tunascreen.ui.i18n.AppLanguage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +52,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         DisplayModeOverride.AUTO,
+    )
+
+    val language: StateFlow<AppLanguage> = appearanceStore.language.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        AppLanguage.ES,
     )
 
     val notificationPrefs: StateFlow<NotificationPrefs> = notificationStore.prefs.stateIn(
@@ -92,6 +99,12 @@ class SettingsViewModel @Inject constructor(
     fun setDisplayMode(displayMode: DisplayModeOverride) {
         viewModelScope.launch {
             appearanceStore.setDisplayMode(displayMode)
+        }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            appearanceStore.setLanguage(language)
         }
     }
 

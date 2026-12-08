@@ -1,11 +1,29 @@
 # TUNA-Screen
 
-Cliente Android de NOPAL construido con Kotlin y Jetpack Compose. La app es
-la interfaz táctil; NOPAL sigue siendo el servidor que integra Klipper,
-Marlin, GRBL, Bambu, Elegoo, FlashForge, cámaras y accesorios.
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-39D62E)](./LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/charlymigenes-ux/TUNA-Screen?color=39D62E)](https://github.com/charlymigenes-ux/TUNA-Screen/commits/main)
+[![Status](https://img.shields.io/badge/status-active%20development-e6b422)](./CHANGELOG.md)
+[![Android 8+](https://img.shields.io/badge/Android-8%2B-39D62E)](app/build.gradle.kts)
 
-<img width="1586" height="992" alt="tunascreen" src="https://github.com/user-attachments/assets/b5341e6b-d3d8-4500-bce1-5f666bdeed59" />
+[![Descargar APK](https://img.shields.io/badge/Descargar_APK-v1.0.0-39D62E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/charlymigenes-ux/TUNA-Screen/releases/latest)
 
+<table>
+  <tr>
+    <td><img width="630" alt="Taller" src="screenshots/01-taller.png" /></td>
+    <td><img width="630" alt="Tablero de impresora" src="screenshots/02-impresora.png" /></td>
+    <td><img width="630" alt="Láser / CNC" src="screenshots/03-laser.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="630" alt="Cámaras" src="screenshots/04-camaras.png" /></td>
+    <td><img width="630" alt="Ajustes e idioma" src="screenshots/05-ajustes.png" /></td>
+    <td><img width="630" alt="Temas NOPAL / claro / rojo" src="screenshots/gif-02-impresora.gif" /></td>
+  </tr>
+</table>
+
+**TUNA-Screen** es el cliente Android de **NOPAL**, construido con Kotlin y
+Jetpack Compose. La app es la interfaz táctil; NOPAL sigue siendo el servidor
+que integra Klipper, Marlin, GRBL, Bambu, Elegoo, FlashForge, cámaras y
+accesorios.
 
 TUNA-Screen nunca se conecta directamente al hardware. Toda lectura y acción
 pasa por `/api/tunascreen/*` y `/ws/tunascreen`.
@@ -18,6 +36,7 @@ pasa por `/api/tunascreen/*` y `/ws/tunascreen`.
 - Emparejamiento con código temporal y token persistente.
 - Taller, lista de máquinas, cámaras disponibles y ajustes.
 - Tema oficial NOPAL, grafito y alto contraste.
+- Interfaz en español, inglés y portugués (selector de idioma en Ajustes).
 - Selección automática o manual del perfil físico:
   - 3.5"/4.3": máquina esencial.
   - 5": máquina avanzada.
@@ -62,7 +81,19 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Flujo de emparejamiento
 
-1. Un administrador abre NOPAL y genera un código TUNA-Screen.
+1. Un administrador abre **NOPAL → Configuración → TUNA-Screen** y genera un código de seis dígitos.
 2. En Android se selecciona el servidor NOPAL.
-3. La app canjea el código de seis dígitos por un token de dispositivo.
-4. El token se conserva en DataStore hasta usar “Olvidar vínculo” en Ajustes.
+3. La app canjea el código por un token de dispositivo.
+4. El token se conserva en DataStore hasta usar "Olvidar vínculo" en Ajustes.
+
+| NOPAL: generar código | Android: conectar al servidor |
+| --- | --- |
+| ![NOPAL: generar código](screenshots/pairing-01-nopal.png) | ![Android: descubrir servidor](screenshots/pairing-04-descubrir.png) |
+
+| NOPAL: código de 6 dígitos | Android: escribir el código |
+| --- | --- |
+| ![NOPAL: código de emparejamiento](screenshots/pairing-02-codigo.png) | ![Android: escribir código](screenshots/pairing-05-emparejar.png) |
+
+| NOPAL: acceso del dispositivo |
+| --- |
+| ![NOPAL: acceso del dispositivo](screenshots/pairing-03-acceso.png) |

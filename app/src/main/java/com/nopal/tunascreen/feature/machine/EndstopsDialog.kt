@@ -38,6 +38,7 @@ import com.nopal.tunascreen.ui.theme.NopalSurfaceElevated
 import com.nopal.tunascreen.ui.theme.NopalTextPrimary
 import com.nopal.tunascreen.ui.theme.NopalTextSecondary
 import com.nopal.tunascreen.ui.theme.NopalWarning
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 import kotlinx.coroutines.delay
 
 private const val ENDSTOPS_REFRESH_MS = 1_000L
@@ -55,6 +56,7 @@ internal fun EndstopsDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) 
     val endstops by viewModel.endstops.collectAsState()
     val failed by viewModel.endstopsFailed.collectAsState()
     val machine by viewModel.machine.collectAsState()
+    val strings = LocalStrings.current
     LaunchedEffect(Unit) {
         while (true) {
             viewModel.loadEndstops()
@@ -75,29 +77,28 @@ internal fun EndstopsDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) 
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        "Límites de carrera",
+                        strings.dialogs.endstopsTitle,
                         color = NopalTextPrimary,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "${machine?.name ?: "Impresora"} · se actualiza cada segundo",
+                        "${machine?.name ?: strings.dialogs.printerFallback}${strings.dialogs.updatesEverySecond}",
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     when {
                         endstops.isEmpty() && failed -> Text(
-                            "No se pudo leer el estado. Revisa que la impresora esté en línea y que NOPAL esté actualizado.",
+                            strings.dialogs.endstopsError,
                             color = NopalWarning,
                         )
-                        endstops.isEmpty() -> Text("Leyendo…", color = NopalTextSecondary)
+                        endstops.isEmpty() -> Text(strings.dialogs.reading, color = NopalTextSecondary)
                         else -> endstops.toSortedMap().forEach { (axis, state) ->
                             EndstopRow(axis.uppercase(), isEndstopTriggered(state))
                         }
                     }
                     Text(
-                        "ACTIVADO significa que el límite está presionado. Con el eje en home debe salir " +
-                            "ACTIVADO; presiona cada límite con la mano para comprobar que cambia.",
+                        strings.dialogs.endstopsHelp,
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -106,7 +107,7 @@ internal fun EndstopsDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) 
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
                         .background(NopalWarning, CircleShape),
-                ) { Icon(Icons.Default.Close, "Cerrar", tint = NopalSurface, modifier = Modifier.size(18.dp)) }
+                ) { Icon(Icons.Default.Close, strings.common.close, tint = NopalSurface, modifier = Modifier.size(18.dp)) }
             }
         }
     }
@@ -114,6 +115,7 @@ internal fun EndstopsDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) 
 
 @Composable
 private fun EndstopRow(axis: String, triggered: Boolean) {
+    val strings = LocalStrings.current
     val tone = if (triggered) NopalWarning else NopalGreen
     Surface(
         color = NopalSurfaceElevated,
@@ -128,13 +130,13 @@ private fun EndstopRow(axis: String, triggered: Boolean) {
         ) {
             Box(Modifier.size(12.dp).background(tone, CircleShape))
             Text(
-                "Eje $axis",
+                strings.dialogs.axis(axis),
                 color = NopalTextPrimary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (triggered) "ACTIVADO" else "LIBRE",
+                if (triggered) strings.dialogs.activated else strings.dialogs.free,
                 color = tone,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge,

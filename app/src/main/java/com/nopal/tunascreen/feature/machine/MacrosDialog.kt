@@ -51,6 +51,9 @@ import com.nopal.tunascreen.ui.theme.NopalSurfaceElevated
 import com.nopal.tunascreen.ui.theme.NopalTextPrimary
 import com.nopal.tunascreen.ui.theme.NopalTextSecondary
 import com.nopal.tunascreen.ui.theme.NopalWarning
+import com.nopal.tunascreen.ui.i18n.AppStrings
+import com.nopal.tunascreen.ui.i18n.DialogStrings
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 
 /** Mismo criterio que la web de NOPAL: "PRINT_START" se lee "Print Start". */
 internal fun macroLabel(name: String): String =
@@ -60,35 +63,35 @@ internal fun macroLabel(name: String): String =
 
 // Descripciones por patrón de nombre (las mismas que muestra la web de NOPAL
 // cuando el macro no trae `description:` en el printer.cfg).
-private val MACRO_DESCRIPTIONS: List<Pair<Regex, String>> = listOf(
-    Regex("^PAUSE$") to "Pausa la impresión actual.",
-    Regex("^RESUME$") to "Reanuda la impresión pausada.",
-    Regex("CANCEL_PRINT") to "Cancela la impresión en curso.",
-    Regex("UNLOAD_FILAMENT") to "Retira el filamento del extrusor.",
-    Regex("LOAD_FILAMENT") to "Carga el filamento en el extrusor.",
-    Regex("FILAMENT_CHANGE|^M600$") to "Pausa la impresión para cambiar el filamento.",
-    Regex("PID_(TUNE|CALIBRATE)") to "Calibra el PID de temperatura.",
-    Regex("BED_MESH") to "Calibra la malla de la cama.",
-    Regex("Z_TILT") to "Ajusta la inclinación del eje Z.",
-    Regex("QUAD_GANTRY_LEVEL|^G32$") to "Nivela el pórtico (gantry).",
-    Regex("^(HOME_ALL|G28)$") to "Lleva todos los ejes a su posición de home.",
-    Regex("PARK") to "Estaciona el cabezal en una posición segura.",
-    Regex("PREHEAT") to "Precalienta la impresora.",
-    Regex("COOL_?DOWN") to "Enfría la cama y el extrusor.",
-    Regex("CLEAN_NOZZLE|NOZZLE_CLEAN") to "Limpia la boquilla.",
-    Regex("START_PRINT|PRINT_START") to "Rutina de inicio de impresión.",
-    Regex("END_PRINT|PRINT_END") to "Rutina de fin de impresión.",
-    Regex("^BEEP$") to "Emite un sonido con el zumbador.",
-    Regex("LIGHT") to "Enciende o apaga la iluminación.",
-    Regex("SAVE_CONFIG") to "Guarda la configuración actual en printer.cfg.",
-    Regex("TEST_SPEED") to "Corre una prueba de velocidad de movimiento.",
-    Regex("CALIBRATE") to "Corre una rutina de calibración.",
+private val MACRO_DESCRIPTIONS: List<Pair<Regex, DialogStrings.() -> String>> = listOf(
+    Regex("^PAUSE$") to { macroPause },
+    Regex("^RESUME$") to { macroResume },
+    Regex("CANCEL_PRINT") to { macroCancel },
+    Regex("UNLOAD_FILAMENT") to { macroUnload },
+    Regex("LOAD_FILAMENT") to { macroLoad },
+    Regex("FILAMENT_CHANGE|^M600$") to { macroFilamentChange },
+    Regex("PID_(TUNE|CALIBRATE)") to { macroPidCalibrate },
+    Regex("BED_MESH") to { macroBedMesh },
+    Regex("Z_TILT") to { macroZtilt },
+    Regex("QUAD_GANTRY_LEVEL|^G32$") to { macroGantry },
+    Regex("^(HOME_ALL|G28)$") to { macroHomeAll },
+    Regex("PARK") to { macroPark },
+    Regex("PREHEAT") to { macroPreheat },
+    Regex("COOL_?DOWN") to { macroCooldown },
+    Regex("CLEAN_NOZZLE|NOZZLE_CLEAN") to { macroCleanNozzle },
+    Regex("START_PRINT|PRINT_START") to { macroStartPrint },
+    Regex("END_PRINT|PRINT_END") to { macroEndPrint },
+    Regex("^BEEP$") to { macroBeep },
+    Regex("LIGHT") to { macroToggleLight },
+    Regex("SAVE_CONFIG") to { macroSaveConfig },
+    Regex("TEST_SPEED") to { macroSpeedTest },
+    Regex("CALIBRATE") to { macroCalibration },
 )
 
-internal fun macroDescription(macro: MachineMacro): String =
+internal fun macroDescription(macro: MachineMacro, strings: AppStrings): String =
     macro.description.takeIf { it.isNotBlank() }
-        ?: MACRO_DESCRIPTIONS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(macro.name.uppercase()) }?.second
-        ?: "Macro de Klipper."
+        ?: MACRO_DESCRIPTIONS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(macro.name.uppercase()) }?.second?.invoke(strings.dialogs)
+        ?: strings.dialogs.macroFallback
 
 /**
  * Macros de la impresora, los mismos que lista la web de NOPAL (los
@@ -102,22 +105,23 @@ internal fun MacrosDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
     val loading by viewModel.macrosLoading.collectAsState()
     val failed by viewModel.macrosFailed.collectAsState()
     val machine by viewModel.machine.collectAsState()
+    val strings = LocalStrings.current
     var pending by remember { mutableStateOf<MachineMacro?>(null) }
     LaunchedEffect(Unit) { viewModel.loadMacros() }
 
     pending?.let { macro ->
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("¿Ejecutar ${macroLabel(macro.name)}?") },
-            text = { Text(macroDescription(macro) + "\n\nPuede mover o calentar la máquina.") },
+            title = { Text(strings.dialogs.runMacroQuestion(macroLabel(macro.name))) },
+            text = { Text(macroDescription(macro, strings) + "\n\n" + strings.dialogs.runMacroHint) },
             confirmButton = {
                 Button(onClick = {
                     viewModel.runMacro(macro.name)
                     pending = null
                     onDismiss()
-                }) { Text("EJECUTAR") }
+                }) { Text(strings.dialogs.runMacroRun) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("NO EJECUTAR") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(strings.dialogs.runMacroNo) } },
         )
     }
 
@@ -132,34 +136,34 @@ internal fun MacrosDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Macros",
+                            strings.dialogs.macros,
                             color = NopalTextPrimary,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "${machine?.name ?: "Impresora"} · ${macros.size} disponibles",
+                            strings.dialogs.macrosAvailable(machine?.name ?: strings.dialogs.printerFallback, macros.size),
                             color = NopalTextSecondary,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     IconButton(onClick = viewModel::loadMacros, enabled = !loading) {
-                        Icon(Icons.Default.Refresh, "Actualizar macros", tint = NopalGreen)
+                        Icon(Icons.Default.Refresh, strings.dialogs.refreshMacros, tint = NopalGreen)
                     }
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier.size(36.dp).background(NopalWarning, CircleShape),
-                    ) { Icon(Icons.Default.Close, "Cerrar", tint = NopalSurface, modifier = Modifier.size(18.dp)) }
+                    ) { Icon(Icons.Default.Close, strings.common.close, tint = NopalSurface, modifier = Modifier.size(18.dp)) }
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     when {
                         loading && macros.isEmpty() -> CircularProgressIndicator(color = NopalGreen)
                         failed && macros.isEmpty() -> Text(
-                            "No se pudieron leer los macros. Revisa que la impresora esté en línea y que NOPAL esté actualizado.",
+                            strings.dialogs.macrosError,
                             color = NopalWarning,
                         )
                         macros.isEmpty() -> Text(
-                            "Esta impresora no tiene macros en Klipper (los que empiezan con _ no se muestran).",
+                            strings.dialogs.macrosEmpty,
                             color = NopalTextSecondary,
                         )
                         else -> Column(
@@ -184,6 +188,7 @@ internal fun MacrosDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
 
 @Composable
 private fun MacroTile(macro: MachineMacro, modifier: Modifier, onClick: () -> Unit) {
+    val strings = LocalStrings.current
     Surface(
         onClick = onClick,
         color = NopalSurfaceElevated,
@@ -203,7 +208,7 @@ private fun MacroTile(macro: MachineMacro, modifier: Modifier, onClick: () -> Un
                 )
             }
             Text(
-                macroDescription(macro),
+                macroDescription(macro, strings),
                 color = NopalTextSecondary,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 2,

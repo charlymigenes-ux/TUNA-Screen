@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -18,12 +21,25 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val props = Properties().apply {
+                FileInputStream(rootProject.file("keystore.properties")).use { load(it) }
+            }
+            storeFile = rootProject.file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -78,4 +94,19 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+}
+
+// Renombra el APK de release a un nombre de distribución estable.
+tasks.register("releaseApk") {
+    dependsOn("assembleRelease")
+    doLast {
+        val dir = layout.buildDirectory.dir("outputs/apk/release").get().asFile
+        val src = dir.resolve("app-release.apk")
+        val dst = dir.resolve("tuna_screen_v1.0.0_PR.apk")
+        if (src.exists()) {
+            if (dst.exists()) dst.delete()
+            src.copyTo(dst)
+            println("APK de release: ${dst.absolutePath}")
+        }
+    }
 }

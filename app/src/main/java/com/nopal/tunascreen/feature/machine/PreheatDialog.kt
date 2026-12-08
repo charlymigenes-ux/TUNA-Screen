@@ -41,6 +41,7 @@ import com.nopal.tunascreen.ui.theme.NopalSurfaceElevated
 import com.nopal.tunascreen.ui.theme.NopalTextPrimary
 import com.nopal.tunascreen.ui.theme.NopalTextSecondary
 import com.nopal.tunascreen.ui.theme.NopalWarning
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 import kotlin.math.roundToInt
 
 /**
@@ -52,10 +53,11 @@ import kotlin.math.roundToInt
 internal fun PreheatDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
     val presets by viewModel.presets.collectAsState()
     val machine by viewModel.machine.collectAsState()
+    val strings = LocalStrings.current
     LaunchedEffect(Unit) { viewModel.loadPresets() }
 
     val tiles = presets.map { Triple(it.name, it.extruder, it.heaterBed) } +
-        Triple("ENFRIAR", 0.0, 0.0)
+        Triple(strings.dialogs.cool, 0.0, 0.0)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -78,13 +80,13 @@ internal fun PreheatDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Default.Thermostat, null, tint = NopalWarning, modifier = Modifier.size(20.dp)) }
                     Text(
-                        "Precalentar por material",
+                        strings.dialogs.preheatTitle,
                         color = NopalTextPrimary,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "${machine?.name ?: "Impresora"} · selecciona el material cargado",
+                        "${machine?.name ?: strings.dialogs.printerFallback}${strings.dialogs.selectMaterial}",
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -104,7 +106,7 @@ internal fun PreheatDialog(viewModel: MachineViewModel, onDismiss: () -> Unit) {
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
                         .background(NopalWarning, CircleShape),
-                ) { Icon(Icons.Default.Close, "Cerrar", tint = NopalSurface, modifier = Modifier.size(18.dp)) }
+                ) { Icon(Icons.Default.Close, strings.common.close, tint = NopalSurface, modifier = Modifier.size(18.dp)) }
             }
         }
     }
@@ -118,6 +120,7 @@ private fun MaterialTile(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     Surface(
         onClick = onClick,
         color = NopalSurfaceElevated,
@@ -131,8 +134,8 @@ private fun MaterialTile(
         ) {
             Text(name, color = NopalWarning, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${extruder.roundToInt()}° boquilla", color = NopalTextPrimary, style = MaterialTheme.typography.labelSmall)
-                Text("${bed.roundToInt()}° cama", color = NopalTextPrimary, style = MaterialTheme.typography.labelSmall)
+                Text("${extruder.roundToInt()}${strings.dialogs.nozzleSuffix}", color = NopalTextPrimary, style = MaterialTheme.typography.labelSmall)
+                Text("${bed.roundToInt()}${strings.dialogs.bedSuffix}", color = NopalTextPrimary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

@@ -73,6 +73,27 @@ private fun effectivePort(uri: URI): Int = when {
     else -> 80
 }
 
+/**
+ * Escala el contenido del WebView (MJPEG o imagen suelta) para que quepa en el
+ * contenedor sin recortarse: la imagen se centra y se ajusta con object-fit
+ * contain. Es best-effort; si el stream no expone un `<img>` no rompe nada.
+ */
+private fun fitStream(view: WebView?) {
+    view?.evaluateJavascript(
+        "(function(){" +
+            "var s=document.documentElement.style;s.width='100%';s.height='100%';" +
+            "document.body.style.margin='0';document.body.style.background='#000';" +
+            "document.body.style.width='100%';document.body.style.height='100%';" +
+            "document.body.style.display='flex';document.body.style.alignItems='center';" +
+            "document.body.style.justifyContent='center';" +
+            "var imgs=document.getElementsByTagName('img');" +
+            "for(var i=0;i<imgs.length;i++){imgs[i].style.width='100%';imgs[i].style.height='100%';" +
+            "imgs[i].style.objectFit='contain';imgs[i].style.display='block';}" +
+        "})();",
+        null,
+    )
+}
+
 @Composable
 fun CameraStreamView(
     streamUrl: String?,
@@ -110,13 +131,24 @@ fun CameraStreamView(
             factory = { context ->
                 WebView(context).apply {
                     setBackgroundColor(AndroidColor.BLACK)
-                    settings.javaScriptEnabled = false
+                    // JS solo para inyectar el CSS que escala el MJPEG al tamaño
+                    // del contenedor (object-fit: contain); sin él la imagen se
+                    // pinta a resolución nativa y queda cortada en fichas chicas.
+                    settings.javaScriptEnabled = true
                     settings.loadsImagesAutomatically = true
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
                     webViewClient = object : WebViewClient() {
                         override fun onPageCommitVisible(view: WebView?, url: String?) {
                             loading = false
+                            fitStream(view)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            super.onPageFinished(view, url)
+                            fitStream(view)
                         }
 
                         override fun onReceivedError(

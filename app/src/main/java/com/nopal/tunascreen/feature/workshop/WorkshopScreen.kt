@@ -55,9 +55,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nopal.tunascreen.core.model.Capability
 import com.nopal.tunascreen.core.model.Machine
 import com.nopal.tunascreen.core.model.MachineType
-import com.nopal.tunascreen.core.repository.ConnectionState
 import com.nopal.tunascreen.feature.workshop.components.WorkshopBottomNav
 import com.nopal.tunascreen.feature.workshop.components.WorkshopTopBar
+import com.nopal.tunascreen.ui.i18n.LocalStrings
+import com.nopal.tunascreen.ui.i18n.connectionStateLabel
+import com.nopal.tunascreen.ui.i18n.machineTypeName
 import com.nopal.tunascreen.ui.theme.NopalBackground
 import com.nopal.tunascreen.ui.theme.NopalBorder
 import com.nopal.tunascreen.ui.theme.NopalDanger
@@ -81,6 +83,7 @@ fun WorkshopScreen(
     val session by viewModel.session.collectAsState()
     val materials by viewModel.materials.collectAsState()
     val accessories by viewModel.accessories.collectAsState()
+    val strings = LocalStrings.current
     var filter by remember { mutableStateOf<MachineType?>(null) }
     val onlineCount = remember(machines) { machines.count { it.online } }
     val visibleMachines = remember(machines, filter) {
@@ -98,8 +101,9 @@ fun WorkshopScreen(
     Scaffold(
         topBar = {
             WorkshopTopBar(
-                connectionStatus = connection.label(),
-                onlineSummary = "$onlineCount/${machines.size} EN LÍNEA",
+                title = strings.workshop.title,
+                connectionStatus = connectionStateLabel(connection, strings),
+                onlineSummary = "$onlineCount/${machines.size}${strings.machines.online}",
                 onSettingsClick = { onNavigate("settings") },
             )
         },
@@ -112,7 +116,7 @@ fun WorkshopScreen(
     ) { padding ->
         if (compactMachineSelector) {
             if (visibleMachines.isEmpty()) {
-                EmptyPanel("NOPAL no reporta máquinas")
+                EmptyPanel(strings.machines.noMachines)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(padding).padding(10.dp),
@@ -148,20 +152,20 @@ fun WorkshopScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SectionTitle("MÁQUINAS")
+                    SectionTitle(strings.machines.title.uppercase())
                     Spacer(modifier = Modifier.weight(1f))
-                    MachineFilter("Todas", filter == null) { filter = null }
+                    MachineFilter(strings.machines.all, filter == null) { filter = null }
                     Spacer(modifier = Modifier.width(6.dp))
                     MachineFilter("3D", filter == MachineType.PRINTER) { filter = MachineType.PRINTER }
                     Spacer(modifier = Modifier.width(6.dp))
-                    MachineFilter("Láser", filter == MachineType.LASER) { filter = MachineType.LASER }
+                    MachineFilter(strings.machines.laser, filter == MachineType.LASER) { filter = MachineType.LASER }
                     Spacer(modifier = Modifier.width(6.dp))
-                    MachineFilter("CNC", filter == MachineType.CNC) { filter = MachineType.CNC }
+                    MachineFilter(strings.machines.cnc, filter == MachineType.CNC) { filter = MachineType.CNC }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (visibleMachines.isEmpty()) {
-                    EmptyPanel("NOPAL no reporta máquinas en esta categoría")
+                    EmptyPanel(strings.machines.noMachinesInCategory)
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val columns = when (displayProfile) {
@@ -190,9 +194,9 @@ fun WorkshopScreen(
                 modifier = Modifier.weight(0.3f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SidePanel(title = "CÁMARAS", modifier = Modifier.weight(1f)) {
+                SidePanel(title = strings.cameras.title.uppercase(), modifier = Modifier.weight(1f)) {
                     if (cameraMachines.isEmpty()) {
-                        PanelMessage("Sin cámaras reportadas")
+                        PanelMessage(strings.cameras.noneReported)
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(cameraMachines.take(3), key = { it.id }) { machine ->
@@ -202,9 +206,9 @@ fun WorkshopScreen(
                     }
                 }
 
-                SidePanel(title = "TRABAJOS ACTIVOS", modifier = Modifier.weight(1f)) {
+                SidePanel(title = strings.workshop.activeJobsTitle, modifier = Modifier.weight(1f)) {
                     if (activeJobs.isEmpty()) {
-                        PanelMessage("No hay trabajos activos")
+                        PanelMessage(strings.common.noActiveJobs)
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(activeJobs, key = { it.id }) { machine ->
@@ -221,6 +225,7 @@ fun WorkshopScreen(
 
 @Composable
 private fun WorkshopMachineCard(machine: Machine, onClick: () -> Unit) {
+    val strings = LocalStrings.current
     val statusColor = machine.statusColor()
     Surface(
         onClick = onClick,
@@ -235,9 +240,9 @@ private fun WorkshopMachineCard(machine: Machine, onClick: () -> Unit) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(machine.name, color = NopalTextPrimary, fontWeight = FontWeight.Bold)
-                    Text(machine.type.displayName(), color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(machineTypeName(machine.type, strings), color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
-                StatusBadge(if (machine.online) machine.status.state else "offline", statusColor)
+                StatusBadge(if (machine.online) machine.status.state else strings.common.offline, statusColor)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -263,11 +268,11 @@ private fun WorkshopMachineCard(machine: Machine, onClick: () -> Unit) {
                     trackColor = NopalSurfaceElevated,
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(job.filename ?: "Trabajo activo", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(job.filename ?: strings.workshop.activeJobLabel, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                     Text("${job.percent ?: 0}%", color = statusColor, fontWeight = FontWeight.Bold)
                 }
             } ?: Text(
-                text = if (machine.online) "Lista para trabajar" else "Sin conexión",
+                text = if (machine.online) strings.machine.readyToWork else strings.machine.noConnectionLabel,
                 color = NopalTextSecondary,
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -277,14 +282,15 @@ private fun WorkshopMachineCard(machine: Machine, onClick: () -> Unit) {
 
 @Composable
 private fun MachineMetrics(machine: Machine) {
+    val strings = LocalStrings.current
     when (machine.type) {
         MachineType.PRINTER -> {
             MetricLine(Icons.Default.Thermostat, "${machine.status.hotend?.current?.toInt() ?: "--"} °C")
             MetricLine(Icons.Default.HotTub, "${machine.status.bed?.current?.toInt() ?: "--"} °C")
         }
         MachineType.LASER -> {
-            MetricLine(Icons.Default.LightMode, "Potencia S ${machine.status.laserPower?.toInt() ?: "--"}")
-            MetricLine(Icons.Default.PrecisionManufacturing, "Avance ${machine.status.feed?.toInt() ?: "--"}")
+            MetricLine(Icons.Default.LightMode, "${strings.machine.laserPowerMetric} ${machine.status.laserPower?.toInt() ?: "--"}")
+            MetricLine(Icons.Default.PrecisionManufacturing, "${strings.common.feed} ${machine.status.feed?.toInt() ?: "--"}")
         }
         MachineType.CNC -> {
             val position = machine.status.position
@@ -306,6 +312,7 @@ private fun MetricLine(icon: ImageVector, value: String) {
 
 @Composable
 private fun CameraStatusRow(machine: Machine) {
+    val strings = LocalStrings.current
     Surface(color = NopalSurfaceElevated, shape = RoundedCornerShape(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Videocam, null, tint = NopalGreen)
@@ -313,7 +320,7 @@ private fun CameraStatusRow(machine: Machine) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(machine.name, color = NopalTextPrimary, fontWeight = FontWeight.Bold)
                 Text(
-                    machine.status.camera?.name ?: "Cámara vinculada",
+                    machine.status.camera?.name ?: strings.cameras.linked,
                     color = NopalTextSecondary,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -326,9 +333,10 @@ private fun CameraStatusRow(machine: Machine) {
 @Composable
 private fun ActiveJobRow(machine: Machine) {
     val job = machine.status.job ?: return
+    val strings = LocalStrings.current
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(machine.name, color = NopalTextPrimary, modifier = Modifier.weight(0.3f), style = MaterialTheme.typography.labelMedium)
-        Text(job.filename ?: "Trabajo", color = NopalTextSecondary, modifier = Modifier.weight(0.5f), style = MaterialTheme.typography.labelSmall)
+        Text(job.filename ?: strings.common.job, color = NopalTextSecondary, modifier = Modifier.weight(0.5f), style = MaterialTheme.typography.labelSmall)
         Text("${job.percent ?: 0}%", color = machine.statusColor(), fontWeight = FontWeight.Bold)
     }
 }
@@ -399,10 +407,4 @@ private fun MachineType.icon(): ImageVector = when (this) {
     MachineType.PRINTER -> Icons.Default.Print
     MachineType.LASER -> Icons.Default.LightMode
     MachineType.CNC -> Icons.Default.PrecisionManufacturing
-}
-
-internal fun ConnectionState.label(): String = when (this) {
-    ConnectionState.LIVE -> "Conectado"
-    ConnectionState.CONNECTING -> "Conectando"
-    ConnectionState.DISCONNECTED -> "Desconectado"
 }

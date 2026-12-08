@@ -36,6 +36,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nopal.tunascreen.core.model.Machine
 import com.nopal.tunascreen.core.model.MachineType
 import com.nopal.tunascreen.core.model.MaterialSpool
+import com.nopal.tunascreen.ui.i18n.LocalStrings
+import com.nopal.tunascreen.ui.i18n.connectionStateLabel
 import com.nopal.tunascreen.ui.theme.*
 
 @Composable
@@ -46,12 +48,13 @@ fun JobsScreen(
 ) {
     val machines by viewModel.machines.collectAsState()
     val connection by viewModel.connectionState.collectAsState()
+    val strings = LocalStrings.current
     val jobs = remember(machines) {
         machines.filter { it.status.job != null || it.status.state in setOf("printing", "paused", "working", "running") }
     }
-    DashboardScaffold("Trabajos", "jobs", connection.label(), onNavigate) { padding ->
+    DashboardScaffold(strings.workshop.jobsTitle, "jobs", connectionStateLabel(connection, strings), onNavigate) { padding ->
         if (jobs.isEmpty()) {
-            EmptyDashboardState("No hay trabajos activos", "Los trabajos aparecerán aquí con el estado en vivo de NOPAL.")
+            EmptyDashboardState(strings.common.noActiveJobs, strings.workshop.jobsEmptyDetail)
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -67,6 +70,7 @@ fun JobsScreen(
 @Composable
 private fun JobCard(machine: Machine, onClick: () -> Unit) {
     val job = machine.status.job
+    val strings = LocalStrings.current
     Surface(
         onClick = onClick,
         color = NopalSurface,
@@ -77,7 +81,7 @@ private fun JobCard(machine: Machine, onClick: () -> Unit) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Assignment, null, tint = NopalGreen, modifier = Modifier.size(32.dp))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(job?.filename ?: "Trabajo en ${machine.name}", color = NopalTextPrimary, fontWeight = FontWeight.Bold)
+                Text(job?.filename ?: strings.workshop.jobOn(machine.name), color = NopalTextPrimary, fontWeight = FontWeight.Bold)
                 Text("${machine.name} · ${machine.status.state}", color = NopalTextSecondary)
                 LinearProgressIndicator(
                     progress = { (job?.percent ?: 0) / 100f },
@@ -96,13 +100,14 @@ fun MaterialsScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel =
     val response by viewModel.materials.collectAsState()
     val machines by viewModel.machines.collectAsState()
     val connection by viewModel.connectionState.collectAsState()
+    val strings = LocalStrings.current
     var selectedSpool by remember { mutableStateOf<MaterialSpool?>(null) }
     val printers = machines.filter { it.type == MachineType.PRINTER && it.driver == "klipper" }
 
-    DashboardScaffold("Materiales", "materials", connection.label(), onNavigate) { padding ->
+    DashboardScaffold(strings.workshop.materialsTitle, "materials", connectionStateLabel(connection, strings), onNavigate) { padding ->
         when {
-            !response.available -> EmptyDashboardState("Spoolman no disponible", response.reason ?: "Configura Spoolman desde NOPAL.")
-            response.spools.isEmpty() -> EmptyDashboardState("Inventario vacío", "Spoolman no reportó bobinas activas.")
+            !response.available -> EmptyDashboardState(strings.workshop.spoolmanUnavailable, response.reason ?: strings.workshop.spoolmanConfigure)
+            response.spools.isEmpty() -> EmptyDashboardState(strings.workshop.inventoryEmpty, strings.workshop.inventoryEmptyDetail)
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -118,10 +123,10 @@ fun MaterialsScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel =
     selectedSpool?.let { spool ->
         AlertDialog(
             onDismissRequest = { selectedSpool = null },
-            title = { Text("Asignar ${spool.material} ${spool.name}") },
+            title = { Text(strings.workshop.assignTitle("${spool.material} ${spool.name}")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (printers.isEmpty()) Text("No hay impresoras Klipper disponibles.")
+                    if (printers.isEmpty()) Text(strings.workshop.noKlipperPrinters)
                     printers.forEach { printer ->
                         val assigned = response.links[printer.id] == spool.id
                         OutlinedButton(
@@ -130,17 +135,18 @@ fun MaterialsScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel =
                                 selectedSpool = null
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(if (assigned) "Quitar de ${printer.name}" else "Asignar a ${printer.name}") }
+                        ) { Text(if (assigned) strings.workshop.unassignFrom(printer.name) else strings.workshop.assignTo(printer.name)) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedSpool = null }) { Text("CERRAR") } },
+            confirmButton = { TextButton(onClick = { selectedSpool = null }) { Text(strings.common.closeUpper) } },
         )
     }
 }
 
 @Composable
 private fun MaterialCard(spool: MaterialSpool, assignedMachines: List<String>, onAssign: () -> Unit) {
+    val strings = LocalStrings.current
     Surface(color = NopalSurface, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, NopalBorder)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             val rgb = spool.colorHex?.removePrefix("#")?.toLongOrNull(16)
@@ -148,10 +154,10 @@ private fun MaterialCard(spool: MaterialSpool, assignedMachines: List<String>, o
             Box(Modifier.size(42.dp).clip(CircleShape).background(swatch))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text("${spool.material} · ${spool.name}", color = NopalTextPrimary, fontWeight = FontWeight.Bold)
-                Text("Disponible: ${spool.availableG.toInt()} g · Reservado: ${spool.reservedG.toInt()} g", color = NopalTextSecondary)
-                if (assignedMachines.isNotEmpty()) Text("Asignada a ${assignedMachines.joinToString()}", color = NopalGreen)
+                Text(strings.workshop.availableReserved(spool.availableG.toInt(), spool.reservedG.toInt()), color = NopalTextSecondary)
+                if (assignedMachines.isNotEmpty()) Text(strings.workshop.assignedTo(assignedMachines.joinToString()), color = NopalGreen)
             }
-            OutlinedButton(onClick = onAssign) { Text("ASIGNAR") }
+            OutlinedButton(onClick = onAssign) { Text(strings.workshop.assignAction) }
         }
     }
 }
@@ -160,9 +166,10 @@ private fun MaterialCard(spool: MaterialSpool, assignedMachines: List<String>, o
 fun AccessoriesScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel = hiltViewModel()) {
     val response by viewModel.accessories.collectAsState()
     val connection by viewModel.connectionState.collectAsState()
-    DashboardScaffold("Accesorios", "accessories", connection.label(), onNavigate) { padding ->
+    val strings = LocalStrings.current
+    DashboardScaffold(strings.workshop.accessoriesNav, "accessories", connectionStateLabel(connection, strings), onNavigate) { padding ->
         if (!response.available) {
-            EmptyDashboardState("Accesorios no disponibles", response.reason ?: "Activa el plugin en NOPAL.")
+            EmptyDashboardState(strings.workshop.accessoriesUnavailableTitle, response.reason ?: strings.workshop.accessoriesActivatePlugin)
         } else {
             val on = response.accessories.count { it.on == true }
             val silent = response.accessories.count { !it.online }
@@ -176,7 +183,7 @@ fun AccessoriesScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel
             ) {
                 if (response.scenes.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        SectionLabel("ESCENAS", "${response.scenes.size}")
+                        SectionLabel(strings.workshop.scenes, "${response.scenes.size}")
                     }
                     gridItems(response.scenes, key = { "scene:${it.id}" }) { scene ->
                         SceneTile(scene.name, scene.actionCount) { viewModel.runScene(scene.id) }
@@ -184,16 +191,16 @@ fun AccessoriesScreen(onNavigate: (String) -> Unit, viewModel: WorkshopViewModel
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SectionLabel(
-                        "DISPOSITIVOS",
+                        strings.workshop.devices,
                         buildString {
-                            append("$on encendidos")
-                            if (silent > 0) append(" · $silent sin respuesta")
+                            append("$on${strings.workshop.accessoriesOn}")
+                            if (silent > 0) append(" · $silent ${strings.workshop.noResponse}")
                         },
                     )
                 }
                 if (response.accessories.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("No hay accesorios registrados.", color = NopalTextSecondary)
+                        Text(strings.workshop.noAccessories, color = NopalTextSecondary)
                     }
                 }
                 gridItems(response.accessories, key = { it.id }) { accessory ->
@@ -235,6 +242,7 @@ private fun accessoryIcon(kind: String): ImageVector {
  */
 @Composable
 private fun AccessoryTile(accessory: WorkshopAccessory, onToggle: () -> Unit) {
+    val strings = LocalStrings.current
     val isOn = accessory.on == true
     val tone = when {
         !accessory.online -> NopalWarning
@@ -242,9 +250,9 @@ private fun AccessoryTile(accessory: WorkshopAccessory, onToggle: () -> Unit) {
         else -> NopalTextSecondary
     }
     val stateText = when {
-        !accessory.online -> "SIN RESPUESTA"
-        isOn -> "ENCENDIDO"
-        else -> "APAGADO"
+        !accessory.online -> strings.workshop.noResponseUpper
+        isOn -> strings.workshop.onState
+        else -> strings.workshop.offState
     }
     val shape = RoundedCornerShape(14.dp)
     Surface(
@@ -304,6 +312,7 @@ private fun AccessoryTile(accessory: WorkshopAccessory, onToggle: () -> Unit) {
 
 @Composable
 private fun SceneTile(name: String, actionCount: Int, onRun: () -> Unit) {
+    val strings = LocalStrings.current
     val shape = RoundedCornerShape(14.dp)
     Surface(
         onClick = onRun,
@@ -330,13 +339,13 @@ private fun SceneTile(name: String, actionCount: Int, onRun: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$actionCount acciones",
+                "$actionCount ${strings.workshop.sceneActions}",
                 color = NopalTextSecondary,
                 style = MaterialTheme.typography.labelSmall,
             )
             Surface(color = SceneTone.copy(alpha = 0.18f), shape = RoundedCornerShape(20.dp)) {
                 Text(
-                    "EJECUTAR",
+                    strings.common.execute,
                     color = SceneTone,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,

@@ -7,16 +7,20 @@
 
 [![Descargar APK](https://img.shields.io/badge/Descargar_APK-v1.0.0-39D62E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/charlymigenes-ux/TUNA-Screen/releases/latest)
 
+**Idiomas:** [Español](README.md) · [English](README.en.md) · [Português](README.pt.md)
+
 <table>
   <tr>
-    <td><img width="630" alt="Taller" src="screenshots/01-taller.png" /></td>
-    <td><img width="630" alt="Tablero de impresora" src="screenshots/02-impresora.png" /></td>
-    <td><img width="630" alt="Láser / CNC" src="screenshots/03-laser.png" /></td>
+    <td><img width="380" alt="Taller" src="screenshots/01-taller.png" /></td>
+    <td><img width="380" alt="Tablero de impresora" src="screenshots/02-impresora.png" /></td>
   </tr>
   <tr>
-    <td><img width="630" alt="Cámaras" src="screenshots/04-camaras.png" /></td>
-    <td><img width="630" alt="Ajustes e idioma" src="screenshots/05-ajustes.png" /></td>
-    <td><img width="630" alt="Temas NOPAL / claro / rojo" src="screenshots/gif-02-impresora.gif" /></td>
+    <td><img width="380" alt="Láser / CNC" src="screenshots/03-laser.png" /></td>
+    <td><img width="380" alt="Cámaras" src="screenshots/04-camaras.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="380" alt="Ajustes e idioma" src="screenshots/05-ajustes.png" /></td>
+    <td><img width="380" alt="Temas NOPAL / claro / rojo" src="screenshots/gif-02-impresora.gif" /></td>
   </tr>
 </table>
 
@@ -88,12 +92,12 @@ app/build/outputs/apk/debug/app-debug.apk
 
 | NOPAL: generar código | Android: conectar al servidor |
 | --- | --- |
-| ![NOPAL: generar código](screenshots/pairing-01-nopal.png) | ![Android: descubrir servidor](screenshots/pairing-04-descubrir.png) |
+| <img width="380" alt="NOPAL: generar código" src="screenshots/pairing-01-nopal.png"> | <img width="380" alt="Android: descubrir servidor" src="screenshots/pairing-04-descubrir.png"> |
 
 | NOPAL: código de 6 dígitos | Android: escribir el código |
 | --- | --- |
-| ![NOPAL: código de emparejamiento](screenshots/pairing-02-codigo.png) | ![Android: escribir código](screenshots/pairing-05-emparejar.png) |
+| <img width="380" alt="NOPAL: código de emparejamiento" src="screenshots/pairing-02-codigo.png"> | <img width="380" alt="Android: escribir código" src="screenshots/pairing-05-emparejar.png"> |
 
 | NOPAL: acceso del dispositivo |
 | --- |
-| ![NOPAL: acceso del dispositivo](screenshots/pairing-03-acceso.png) |
+| <img width="380" alt="NOPAL: acceso del dispositivo" src="screenshots/pairing-03-acceso.png"> |

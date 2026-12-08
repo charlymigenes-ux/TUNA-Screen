@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nopal.tunascreen.core.model.NopalServer
 import com.nopal.tunascreen.core.network.NopalDiscoveryService
 import com.nopal.tunascreen.core.repository.NopalRepository
+import com.nopal.tunascreen.ui.i18n.AppStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +54,7 @@ class DiscoveryViewModel @Inject constructor(
     /** Confirma que host:puerto responde como un NOPAL real antes de dejar
      * avanzar a Pairing -- evita mandar al usuario a tipear un código de 6
      * dígitos contra una IP que ni siquiera es NOPAL. */
-    fun checkAndProceed(host: String, port: Int, onVerified: () -> Unit) {
+    fun checkAndProceed(host: String, port: Int, strings: AppStrings, onVerified: () -> Unit) {
         _uiState.value = _uiState.value.copy(checking = true, error = null)
         viewModelScope.launch {
             val result = repository.checkServer("http://$host:$port")
@@ -61,7 +62,7 @@ class DiscoveryViewModel @Inject constructor(
             result.onSuccess { onVerified() }
                 .onFailure {
                     _uiState.value = _uiState.value.copy(
-                        error = "No se pudo conectar con $host:$port -- ¿es un servidor NOPAL?",
+                        error = strings.discovery.connectFailed(host, port),
                     )
                 }
         }

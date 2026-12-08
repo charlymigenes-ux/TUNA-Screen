@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
@@ -30,6 +31,9 @@ import com.nopal.tunascreen.ui.theme.AppearanceStore
 import com.nopal.tunascreen.ui.theme.TunaThemeMode
 import com.nopal.tunascreen.ui.theme.DisplayModeOverride
 import com.nopal.tunascreen.ui.theme.ProvideDisplayProfile
+import com.nopal.tunascreen.ui.i18n.AppLanguage
+import com.nopal.tunascreen.ui.i18n.LocalStrings
+import com.nopal.tunascreen.ui.i18n.stringsFor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import javax.inject.Inject
@@ -46,6 +50,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by appearanceStore.themeMode.collectAsState(initial = TunaThemeMode.NOPAL)
             val displayMode by appearanceStore.displayMode.collectAsState(initial = DisplayModeOverride.AUTO)
+            val language by appearanceStore.language.collectAsState(initial = AppLanguage.ES)
+            CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
             ProvideDisplayProfile(override = displayMode) {
                 TunaScreenTheme(themeMode = themeMode) {
                 val session by tokenStore.session.collectAsState(initial = null)
@@ -75,6 +81,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
+            }
             }
         }
     }

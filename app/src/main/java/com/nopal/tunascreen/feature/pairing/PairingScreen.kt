@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 
 @Composable
 fun PairingScreen(
@@ -25,6 +26,7 @@ fun PairingScreen(
     viewModel: PairingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val strings = LocalStrings.current
 
     LaunchedEffect(state.paired) {
         if (state.paired) onPaired()
@@ -36,18 +38,18 @@ fun PairingScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Emparejar con $host:$port", style = MaterialTheme.typography.headlineSmall)
-        Text("Generá el código de 6 dígitos desde NOPAL (Configuración > TUNA-Screen) y escribilo acá.")
+        Text(strings.pairing.title(host, port), style = MaterialTheme.typography.headlineSmall)
+        Text(strings.pairing.instructions)
         OutlinedTextField(
             value = state.code,
             onValueChange = viewModel::onCodeChange,
-            label = { Text("Código") },
+            label = { Text(strings.pairing.codeLabel) },
         )
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (state.submitting) {
             CircularProgressIndicator()
         } else {
-            Button(onClick = { viewModel.confirm(host, port) }) { Text("Emparejar") }
+            Button(onClick = { viewModel.confirm(host, port, strings) }) { Text(strings.pairing.pair) }
         }
     }
 }

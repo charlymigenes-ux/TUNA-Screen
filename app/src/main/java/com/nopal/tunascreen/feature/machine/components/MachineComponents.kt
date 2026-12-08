@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nopal.tunascreen.R
 import com.nopal.tunascreen.ui.theme.*
+import com.nopal.tunascreen.ui.i18n.LocalStrings
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -34,8 +35,10 @@ fun NopalTopBar(
     machineSubtitle: String,
     status: String,
     online: Boolean,
-    onListClick: () -> Unit = {}
+    onListClick: () -> Unit = {},
+    onAdvancedClick: (() -> Unit)? = null,
 ) {
+    val strings = LocalStrings.current
     val time by produceState(initialValue = currentTime()) {
         while (true) {
             value = currentTime()
@@ -61,7 +64,7 @@ fun NopalTopBar(
                 contentScale = ContentScale.Fit,
             )
             IconButton(onClick = onListClick) {
-                Icon(Icons.Default.ArrowBack, "Volver a máquinas", tint = NopalTextPrimary)
+                Icon(Icons.Default.ArrowBack, strings.machine.backToMachines, tint = NopalTextPrimary)
             }
 
             VerticalDivider()
@@ -107,11 +110,20 @@ fun NopalTopBar(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            onAdvancedClick?.let { openAdvanced ->
+                TextButton(onClick = openAdvanced) {
+                    Icon(Icons.Default.Tune, null, tint = NopalGreen, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(strings.machine.advanced, color = NopalGreen, style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
             // Right side info
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Wifi,
-                    "Estado de red",
+                    strings.machine.networkState,
                     tint = if (online) NopalGreen else NopalDanger,
                     modifier = Modifier.size(20.dp),
                 )
@@ -147,6 +159,7 @@ fun TemperatureCard(
     target: String,
     icon: ImageVector
 ) {
+    val strings = LocalStrings.current
     Card(
         colors = CardDefaults.cardColors(containerColor = NopalSurface),
         shape = RoundedCornerShape(4.dp),
@@ -171,7 +184,7 @@ fun TemperatureCard(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("ACTUAL", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.machine.current, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
@@ -179,7 +192,7 @@ fun TemperatureCard(
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Text("OBJETIVO", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.machine.target, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -192,6 +205,7 @@ fun TemperatureCard(
 fun FanCard(
     percent: String
 ) {
+    val strings = LocalStrings.current
     Card(
         colors = CardDefaults.cardColors(containerColor = NopalSurface),
         shape = RoundedCornerShape(4.dp),
@@ -201,7 +215,7 @@ fun FanCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Air, null, tint = NopalGreen, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("VENTILADOR", color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
+                Text(strings.machine.fanPanelTitle, color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
             }
             
             Row(
@@ -216,7 +230,7 @@ fun FanCard(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("ACTUAL", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.machine.current, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
@@ -224,7 +238,7 @@ fun FanCard(
                         color = NopalTextSecondary,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Text("OBJETIVO", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.machine.target, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -267,10 +281,11 @@ fun MachineJobPreview(
 
 @Composable
 private fun PositionItem(label: String, value: String, labelColor: Color) {
+    val strings = LocalStrings.current
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         Text(label, color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         Text(value, color = NopalTextPrimary, style = MaterialTheme.typography.bodyMedium)
-        Text("mm", color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
+        Text(strings.common.mm, color = NopalTextSecondary, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -281,13 +296,14 @@ fun JobProgressCard(
     elapsed: String,
     remaining: String
 ) {
+    val strings = LocalStrings.current
     Card(
         colors = CardDefaults.cardColors(containerColor = NopalSurface),
         shape = RoundedCornerShape(4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text("TRABAJO ACTUAL", color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
+            Text(strings.machine.currentJobUpper, color = NopalTextSecondary, style = MaterialTheme.typography.labelMedium)
             Text(filename, color = NopalGreen, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
             
             Spacer(modifier = Modifier.height(8.dp))
@@ -306,9 +322,9 @@ fun JobProgressCard(
             Spacer(modifier = Modifier.height(8.dp))
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TimeItem("TRANSCURRIDO", elapsed)
+                TimeItem(strings.machine.elapsedUpper, elapsed)
                 Spacer(modifier = Modifier.width(24.dp))
-                TimeItem("RESTANTE", remaining)
+                TimeItem(strings.machine.remainingUpper, remaining)
             }
         }
     }
@@ -411,4 +427,35 @@ fun MachineControlButton(
             )
         }
     }
+}
+
+/** Confirmación previa a cancelar un trabajo: cancelar no se puede deshacer
+ * (se pierde la pieza) y el botón queda pegado al de pausar. */
+@Composable
+fun ConfirmCancelJobDialog(
+    jobName: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.dialogs.cancelJobQuestion) },
+        text = {
+            Text(
+                (jobName?.takeIf { it.isNotBlank() }?.let { strings.dialogs.cancelJobPrefix(it) } ?: "") +
+                    strings.dialogs.cancelJobUndo,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onConfirm()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NopalDanger),
+            ) { Text(strings.dialogs.cancelJobConfirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.dialogs.cancelJobKeep) } },
+    )
 }

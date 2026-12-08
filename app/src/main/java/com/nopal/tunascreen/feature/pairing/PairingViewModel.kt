@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nopal.tunascreen.core.repository.NopalRepository
+import com.nopal.tunascreen.ui.i18n.AppStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,10 +31,10 @@ class PairingViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(code = value.filter(Char::isDigit).take(6), error = null)
     }
 
-    fun confirm(host: String, port: Int) {
+    fun confirm(host: String, port: Int, strings: AppStrings) {
         val code = _uiState.value.code
         if (code.length != 6) {
-            _uiState.value = _uiState.value.copy(error = "El código tiene 6 dígitos")
+            _uiState.value = _uiState.value.copy(error = strings.pairing.codeLengthError)
             return
         }
         _uiState.value = _uiState.value.copy(submitting = true, error = null)
@@ -43,7 +44,7 @@ class PairingViewModel @Inject constructor(
             result.onSuccess {
                 _uiState.value = _uiState.value.copy(submitting = false, paired = true)
             }.onFailure {
-                _uiState.value = _uiState.value.copy(submitting = false, error = "Código inválido o vencido")
+                _uiState.value = _uiState.value.copy(submitting = false, error = strings.pairing.codeInvalid)
             }
         }
     }

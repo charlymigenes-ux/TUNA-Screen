@@ -4,11 +4,18 @@ import com.nopal.tunascreen.core.model.ActionRequest
 import com.nopal.tunascreen.core.model.ActionResponse
 import com.nopal.tunascreen.core.model.Machine
 import com.nopal.tunascreen.core.model.MachinesResponse
+import com.nopal.tunascreen.core.model.EndstopsResponse
 import com.nopal.tunascreen.core.model.MacrosResponse
 import com.nopal.tunascreen.core.model.ConsoleResponse
 import com.nopal.tunascreen.core.model.PairConfirmRequest
 import com.nopal.tunascreen.core.model.PairConfirmResponse
 import com.nopal.tunascreen.core.model.ServerInfo
+import com.nopal.tunascreen.core.model.TemperaturePresetsResponse
+import com.nopal.tunascreen.core.model.AccessoriesResponse
+import com.nopal.tunascreen.core.model.AccessoryPowerRequest
+import com.nopal.tunascreen.core.model.ActiveMaterialRequest
+import com.nopal.tunascreen.core.model.MaterialsResponse
+import com.nopal.tunascreen.core.model.ResourceActionResponse
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -40,6 +47,9 @@ interface NopalApiService {
     @GET("api/tunascreen/machine/{id}")
     suspend fun getMachine(@Path("id") id: String): Machine
 
+    @GET("api/tunascreen/machine/{id}/endstops")
+    suspend fun getEndstops(@Path("id") id: String): EndstopsResponse
+
     @GET("api/tunascreen/machine/{id}/macros")
     suspend fun getMacros(@Path("id") id: String): MacrosResponse
 
@@ -51,4 +61,25 @@ interface NopalApiService {
 
     @POST("api/tunascreen/action")
     suspend fun sendAction(@Body body: ActionRequest): ActionResponse
+
+    @GET("api/tunascreen/temperature-presets")
+    suspend fun getTemperaturePresets(): TemperaturePresetsResponse
+
+    @GET("api/tunascreen/materials")
+    suspend fun getMaterials(): MaterialsResponse
+
+    @POST("api/tunascreen/materials/active")
+    suspend fun setActiveMaterial(@Body body: ActiveMaterialRequest): ResourceActionResponse
+
+    @GET("api/tunascreen/accessories")
+    suspend fun getAccessories(): AccessoriesResponse
+
+    @POST("api/tunascreen/accessories/{id}/power")
+    suspend fun setAccessoryPower(
+        @Path("id") id: String,
+        @Body body: AccessoryPowerRequest,
+    ): ResourceActionResponse
+
+    @POST("api/tunascreen/accessory-scenes/{id}/run")
+    suspend fun runAccessoryScene(@Path("id") id: String): ResourceActionResponse
 }
